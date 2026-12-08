@@ -40,13 +40,14 @@ if [ -f "$ROOT_DIR/electron/icon.icns" ]; then
 fi
 
 echo "Updating Info.plist..."
+APP_VERSION="$(node -p "require('$ROOT_DIR/package.json').version")"
 PLIST="$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $APP_NAME" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $APP_NAME" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.bud.focuscycles" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 2.0.0" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 2.0.0" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_VERSION" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile icon.icns" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion 12.0" "$PLIST" || true
 

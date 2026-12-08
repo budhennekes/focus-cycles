@@ -68,6 +68,11 @@ export function MiniView({
       : formatSignedMMSS(signedRemainingMs);
 
   const isLight = backdrop.isLight;
+  const solidSurfaceBg = isLight ? '#faf8f3' : '#102029';
+  const solidBorder = isLight ? 'rgba(22, 40, 33, 0.16)' : 'rgba(244, 243, 238, 0.15)';
+  const solidSheen = isLight
+    ? 'inset 0 1px 0 rgba(255, 255, 255, 0.85)'
+    : 'inset 0 1px 0 rgba(255, 255, 255, 0.08)';
   const subtleBtn = isLight
     ? 'hover:bg-black/[0.08] text-[#162821]'
     : 'hover:bg-white/[0.12] text-[#f4f3ee]';
@@ -89,10 +94,11 @@ export function MiniView({
   if (miniLayout === 'card') {
     return (
       <div
-        className="relative flex flex-col justify-between h-full w-full p-4 select-none rounded-[14px] overflow-hidden backdrop-blur-2xl"
+        className="relative flex flex-col justify-between h-full w-full p-4 select-none rounded-[14px] overflow-hidden"
         style={{
-          backgroundColor: backdrop.panelBgElevated,
-          border: `1px solid ${backdrop.lineColor}`,
+          backgroundColor: solidSurfaceBg,
+          border: `1px solid ${solidBorder}`,
+          boxShadow: solidSheen,
           color: backdrop.textColor,
         }}
       >
@@ -230,10 +236,11 @@ export function MiniView({
   // Sleek Floating Horizontal Mini Bar
   return (
     <div
-      className="relative flex flex-col justify-between h-full w-full select-none rounded-[13px] overflow-hidden backdrop-blur-2xl"
+      className="relative flex flex-col justify-between h-full w-full select-none rounded-[13px] overflow-hidden"
       style={{
-        backgroundColor: backdrop.panelBgElevated,
-        border: `1px solid ${backdrop.lineColor}`,
+        backgroundColor: solidSurfaceBg,
+        border: `1px solid ${solidBorder}`,
+        boxShadow: solidSheen,
         color: backdrop.textColor,
       }}
     >

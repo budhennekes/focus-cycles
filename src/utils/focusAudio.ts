@@ -30,10 +30,148 @@ const AUDIO_FILE_MAP: Partial<Record<SoundPreset, string>> = {
 
 const CHIME_FILE = './assets/audio/chime.opus';
 
+interface LoopBuildOptions {
+  trimStartSec?: number;
+  trimEndSec?: number;
+  crossfadeSec: number;
+  levelEnvelope?: boolean;
+  targetRms?: number;
+}
+
+/**
+ * Loads binary audio cleanly over both http(s):// (Web) and file:// (packaged Electron).
+ */
+function loadArrayBuffer(url: string): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.responseType = 'arraybuffer';
+    xhr.onload = () => {
+      if ((xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300)) && xhr.response) {
+        resolve(xhr.response as ArrayBuffer);
+      } else {
+        reject(new Error(`Audio load failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Audio network/file error'));
+    xhr.send();
+  });
+}
+
+/**
+ * Builds a sample-accurate, equal-power crossfaded AudioBuffer with zero loop lull,
+ * zero gap, and optional smooth loudness leveling so steady beds (like Broad Rain)
+ * never swell or dip across the loop seam.
+ */
+export function buildSeamlessLoopBuffer(
+  ctx: AudioContext,
+  src: AudioBuffer,
+  opts: LoopBuildOptions
+): AudioBuffer {
+  const sr = src.sampleRate;
+  const channels = src.numberOfChannels;
+  const trimStart = Math.min(Math.floor((opts.trimStartSec ?? 0) * sr), Math.floor(src.length * 0.25));
+  const trimEnd = Math.min(Math.floor((opts.trimEndSec ?? 0) * sr), Math.floor(src.length * 0.25));
+  const sliceLen = Math.max(sr * 4, src.length - trimStart - trimEnd);
+  const xfade = Math.min(Math.floor(opts.crossfadeSec * sr), Math.floor(sliceLen * 0.35));
+  const outLen = Math.max(sr * 2, sliceLen - xfade);
+
+  // Copy trimmed slice into mutable channel arrays
+  const slices: Float32Array[] = [];
+  for (let ch = 0; ch < channels; ch += 1) {
+    const raw = src.getChannelData(ch);
+    const copy = new Float32Array(sliceLen);
+    copy.set(raw.subarray(trimStart, trimStart + sliceLen));
+    slices.push(copy);
+  }
+
+  // Optional smooth sliding RMS leveling (removes slow volume ramps/dips inside recordings)
+  if (opts.levelEnvelope) {
+    const win = Math.max(1, Math.floor(sr * 1.5));
+    const step = Math.max(1, Math.floor(sr * 0.25));
+    const rmsBins: number[] = [];
+    for (let i = 0; i < sliceLen; i += step) {
+      const end = Math.min(sliceLen, i + win);
+      let sumSq = 0;
+      let count = 0;
+      for (let ch = 0; ch < channels; ch += 1) {
+        const arr = slices[ch];
+        for (let j = i; j < end; j += 1) {
+          sumSq += arr[j] * arr[j];
+        }
+        count += end - i;
+      }
+      rmsBins.push(Math.sqrt(sumSq / Math.max(1, count)));
+    }
+    const sorted = [...rmsBins].sort((a, b) => a - b);
+    const medianRms = sorted[Math.floor(sorted.length / 2)] || 0.01;
+    const goalRms = opts.targetRms ?? medianRms;
+
+    const gains = rmsBins.map((r) => {
+      if (r < 1e-5) return 1;
+      const desired = goalRms / r;
+      return Math.max(0.45, Math.min(18, desired));
+    });
+    const smoothGains = gains.map((_, idx) => {
+      const a = gains[Math.max(0, idx - 1)];
+      const b = gains[idx];
+      const c = gains[Math.min(gains.length - 1, idx + 1)];
+      return (a + b + c) / 3;
+    });
+
+    for (let ch = 0; ch < channels; ch += 1) {
+      const arr = slices[ch];
+      for (let i = 0; i < sliceLen; i += 1) {
+        const pos = i / step;
+        const idx0 = Math.min(smoothGains.length - 1, Math.floor(pos));
+        const idx1 = Math.min(smoothGains.length - 1, idx0 + 1);
+        const frac = pos - idx0;
+        const g = smoothGains[idx0] * (1 - frac) + smoothGains[idx1] * frac;
+        arr[i] = Math.max(-0.98, Math.min(0.98, arr[i] * g));
+      }
+    }
+  } else if (opts.targetRms) {
+    let sumSq = 0;
+    for (let ch = 0; ch < channels; ch += 1) {
+      const arr = slices[ch];
+      for (let i = 0; i < sliceLen; i += 1) sumSq += arr[i] * arr[i];
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, sliceLen * channels));
+    if (rms > 1e-5) {
+      const gain = Math.min(12, opts.targetRms / rms);
+      for (let ch = 0; ch < channels; ch += 1) {
+        const arr = slices[ch];
+        for (let i = 0; i < sliceLen; i += 1) {
+          arr[i] = Math.max(-0.98, Math.min(0.98, arr[i] * gain));
+        }
+      }
+    }
+  }
+
+  const out = ctx.createBuffer(channels, outLen, sr);
+  for (let ch = 0; ch < channels; ch += 1) {
+    const srcArr = slices[ch];
+    const dst = out.getChannelData(ch);
+
+    // Equal-power overlap splice: tail fades out (cos) while head fades in (sin)
+    for (let i = 0; i < xfade; i += 1) {
+      const t = i / xfade;
+      const fadeIn = Math.sin(t * Math.PI * 0.5);
+      const fadeOut = Math.cos(t * Math.PI * 0.5);
+      dst[i] = srcArr[i] * fadeIn + srcArr[outLen + i] * fadeOut;
+    }
+    for (let i = xfade; i < outLen; i += 1) {
+      dst[i] = srcArr[i];
+    }
+  }
+
+  return out;
+}
+
 /**
  * 100% offline audio engine combining Hermes CC0 recordings
- * (Broad Rain, Still Air, Soft Chime) with smooth Web Audio synthesis
- * (Brown Noise, Lofi) and smooth volume control.
+ * (Broad Rain, Still Air, Soft Chime) with sample-accurate equal-power
+ * crossfaded Web Audio loops and continuous overlapping pads (Brown Noise, Lofi).
  */
 class FocusAudioEngine {
   private ctx: AudioContext | null = null;
@@ -42,6 +180,8 @@ class FocusAudioEngine {
   private activeCleanup: (() => void) | null = null;
   private activeAudioEl: HTMLAudioElement | null = null;
   private activeMasterGain: GainNode | null = null;
+  private decodedCache = new Map<SoundPreset, AudioBuffer>();
+  private playToken = 0;
 
   private ensureCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -136,22 +276,33 @@ class FocusAudioEngine {
     }
   }
 
-  private createNoiseBuffer(c: AudioContext, mode: 'brown' | 'pink', seconds = 5): AudioBuffer {
-    const len = c.sampleRate * seconds;
-    const buf = c.createBuffer(2, len, c.sampleRate);
+  private createSeamlessNoiseBuffer(
+    c: AudioContext,
+    mode: 'brown' | 'pink',
+    seconds = 24,
+    crossfadeSec = 4
+  ): AudioBuffer {
+    const rawLen = Math.floor(c.sampleRate * (seconds + crossfadeSec));
+    const raw = c.createBuffer(2, rawLen, c.sampleRate);
     for (let ch = 0; ch < 2; ch += 1) {
-      const d = buf.getChannelData(ch);
+      const d = raw.getChannelData(ch);
       if (mode === 'brown') {
         let last = 0;
-        for (let i = 0; i < len; i += 1) {
+        let hpPrevIn = 0;
+        let hpPrevOut = 0;
+        for (let i = 0; i < rawLen; i += 1) {
           const w = Math.random() * 2 - 1;
-          d[i] = (last + 0.02 * w) / 1.02;
-          last = d[i];
-          d[i] *= 2.8;
+          last = (last + 0.02 * w) / 1.02;
+          const x = last * 3.0;
+          // Gentle DC-blocking high-pass prevents slow drift or loop thumps
+          const y = x - hpPrevIn + 0.996 * hpPrevOut;
+          hpPrevIn = x;
+          hpPrevOut = y;
+          d[i] = Math.max(-0.95, Math.min(0.95, y));
         }
       } else {
         let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < len; i += 1) {
+        for (let i = 0; i < rawLen; i += 1) {
           const w = Math.random() * 2 - 1;
           b0 = 0.99886 * b0 + w * 0.0555179;
           b1 = 0.99332 * b1 + w * 0.0750759;
@@ -164,67 +315,128 @@ class FocusAudioEngine {
         }
       }
     }
-    return buf;
+    return buildSeamlessLoopBuffer(c, raw, { crossfadeSec });
+  }
+
+  private playDecodedLoopBuffer(c: AudioContext, buffer: AudioBuffer, gainScale = 1): void {
+    const master = c.createGain();
+    master.gain.setValueAtTime(0.0001, c.currentTime);
+    master.gain.linearRampToValueAtTime(
+      Math.max(0.0001, this.volume * 0.9 * gainScale),
+      c.currentTime + 0.45
+    );
+    master.connect(c.destination);
+    this.activeMasterGain = master;
+
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.connect(master);
+    src.start(0);
+
+    this.activeCleanup = () => {
+      if (this.activeMasterGain === master) this.activeMasterGain = null;
+      try {
+        master.gain.cancelScheduledValues(c.currentTime);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), c.currentTime);
+        master.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.25);
+      } catch {
+        // Ignore
+      }
+      window.setTimeout(() => {
+        try {
+          src.stop();
+          src.disconnect();
+          master.disconnect();
+        } catch {
+          // Ignore
+        }
+      }, 280);
+    };
   }
 
   public setPreset(preset: SoundPreset): void {
     if (this.activePreset === preset) return;
     this.stopCurrent();
     this.activePreset = preset;
+    this.playToken += 1;
+    const token = this.playToken;
     if (preset === 'off') return;
 
-    // File-backed Hermes CC0 recordings (Broad Rain & Still Air)
+    // File-backed Hermes CC0 recordings (Broad Rain & Still Air), decoded into
+    // sample-accurate equal-power crossfaded Web Audio buffers (zero loop gap/lull).
     const audioFile = AUDIO_FILE_MAP[preset];
-    if (audioFile && typeof Audio !== 'undefined') {
-      try {
-        const el = new Audio(audioFile);
-        el.loop = true;
-        el.volume = 0;
-        this.activeAudioEl = el;
-        let fadeInterval: number | null = null;
+    if (audioFile) {
+      const c = this.ensureCtx();
+      if (c) {
+        const cached = this.decodedCache.get(preset);
+        if (cached) {
+          this.playDecodedLoopBuffer(c, cached, 1);
+          return;
+        }
 
-        el.play()
-          .then(() => {
-            const target = this.volume;
-            const steps = 10;
-            let step = 0;
-            fadeInterval = window.setInterval(() => {
-              step += 1;
-              if (!this.activeAudioEl || this.activeAudioEl !== el) {
-                if (fadeInterval !== null) window.clearInterval(fadeInterval);
-                return;
+        const loopOpts: LoopBuildOptions =
+          preset === 'rain'
+            ? {
+                // Skip the 0-4.5s quiet fade-in and trailing fade-out in rain.opus,
+                // level loudness evenly across the loop, and overlap-crossfade 4.5s.
+                trimStartSec: 4.5,
+                trimEndSec: 2.5,
+                crossfadeSec: 4.5,
+                levelEnvelope: true,
+                targetRms: 0.042,
               }
-              el.volume = Math.min(target, (target * step) / steps);
-              if (step >= steps && fadeInterval !== null) {
-                window.clearInterval(fadeInterval);
-                fadeInterval = null;
-              }
-            }, 35);
+            : {
+                // Trim edges and apply a 6s equal-power overlap so Still Air never gaps.
+                trimStartSec: 1.5,
+                trimEndSec: 1.5,
+                crossfadeSec: 6.0,
+              };
+
+        loadArrayBuffer(audioFile)
+          .then((arr) => c.decodeAudioData(arr))
+          .then((decoded) => {
+            const seamless = buildSeamlessLoopBuffer(c, decoded, loopOpts);
+            this.decodedCache.set(preset, seamless);
+            if (this.playToken !== token || this.activePreset !== preset) return;
+            this.playDecodedLoopBuffer(c, seamless, 1);
           })
           .catch(() => {
-            // Fall back to synthesized rain if file playback is blocked
-            if (preset === 'rain') {
-              this.startSynth('rain');
-            }
+            if (this.playToken !== token || this.activePreset !== preset) return;
+            this.startHtmlFallback(audioFile, preset);
           });
-
-        this.activeCleanup = () => {
-          if (fadeInterval !== null) window.clearInterval(fadeInterval);
-          try {
-            el.pause();
-            el.currentTime = 0;
-          } catch {
-            // Ignore
-          }
-          if (this.activeAudioEl === el) this.activeAudioEl = null;
-        };
         return;
-      } catch {
-        // Fall through to synth
       }
     }
 
     this.startSynth(preset);
+  }
+
+  private startHtmlFallback(audioFile: string, preset: SoundPreset): void {
+    if (typeof Audio === 'undefined') {
+      this.startSynth(preset);
+      return;
+    }
+    try {
+      const el = new Audio(audioFile);
+      el.loop = true;
+      el.volume = this.volume;
+      this.activeAudioEl = el;
+      el.play().catch(() => {
+        if (preset === 'rain') this.startSynth('rain');
+      });
+      this.activeCleanup = () => {
+        try {
+          el.pause();
+          el.currentTime = 0;
+        } catch {
+          // Ignore
+        }
+        if (this.activeAudioEl === el) this.activeAudioEl = null;
+      };
+    } catch {
+      this.startSynth(preset);
+    }
   }
 
   private startSynth(preset: SoundPreset): void {
@@ -233,7 +445,7 @@ class FocusAudioEngine {
 
     const master = c.createGain();
     master.gain.setValueAtTime(0.0001, c.currentTime);
-    master.gain.linearRampToValueAtTime(Math.max(0.0001, this.volume * 0.9), c.currentTime + 0.4);
+    master.gain.linearRampToValueAtTime(Math.max(0.0001, this.volume * 0.9), c.currentTime + 0.45);
     master.connect(c.destination);
     this.activeMasterGain = master;
 
@@ -241,20 +453,23 @@ class FocusAudioEngine {
     let intervalId: number | null = null;
 
     if (preset === 'warm') {
+      const cached =
+        this.decodedCache.get('warm') ?? this.createSeamlessNoiseBuffer(c, 'brown', 28, 4.5);
+      this.decodedCache.set('warm', cached);
       const src = c.createBufferSource();
-      src.buffer = this.createNoiseBuffer(c, 'brown', 5);
+      src.buffer = cached;
       src.loop = true;
       const filter = c.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 260;
+      filter.frequency.value = 250;
       const g = c.createGain();
-      g.gain.value = 0.16;
+      g.gain.value = 0.22;
       src.connect(filter).connect(g).connect(master);
       src.start();
       stopNodes.push(src);
     } else if (preset === 'rain') {
       const src = c.createBufferSource();
-      src.buffer = this.createNoiseBuffer(c, 'pink', 5);
+      src.buffer = this.createSeamlessNoiseBuffer(c, 'pink', 24, 4);
       src.loop = true;
       const hp = c.createBiquadFilter();
       hp.type = 'highpass';
@@ -268,23 +483,40 @@ class FocusAudioEngine {
       src.start();
       stopNodes.push(src);
     } else if (preset === 'lofi' || preset === 'ambient') {
+      // Seamless 22s vinyl-warmth bed (zero loop seam)
       const dust = c.createBufferSource();
-      dust.buffer = this.createNoiseBuffer(c, 'pink', 4);
+      dust.buffer = this.createSeamlessNoiseBuffer(c, 'pink', 22, 4);
       dust.loop = true;
       const lp = c.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1050;
+      lp.frequency.value = 980;
       const dg = c.createGain();
-      dg.gain.value = 0.045;
+      dg.gain.value = 0.048;
       dust.connect(lp).connect(dg).connect(master);
       dust.start();
       stopNodes.push(dust);
 
+      // Continuous subtle warm sub-drone so transitions never feel empty
+      const drone = c.createOscillator();
+      const droneFilter = c.createBiquadFilter();
+      const droneGain = c.createGain();
+      drone.type = 'sine';
+      drone.frequency.value = 110;
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.value = 220;
+      droneGain.gain.value = 0.018;
+      drone.connect(droneFilter).connect(droneGain).connect(master);
+      drone.start();
+      stopNodes.push(drone);
+
+      // Lush 6-chord progression with 2.8s overlapping crossfade (zero silence/lull)
       const chords = [
-        [220, 261.63, 329.63, 392.0],
-        [174.61, 220, 261.63, 329.63],
-        [196.0, 246.94, 293.66, 392.0],
-        [164.81, 196.0, 246.94, 293.66],
+        [220.0, 261.63, 329.63, 392.0], // Am7
+        [174.61, 220.0, 261.63, 329.63], // Fmaj7
+        [196.0, 246.94, 293.66, 392.0], // G6
+        [164.81, 196.0, 246.94, 329.63], // Em7
+        [146.83, 220.0, 261.63, 329.63], // Dm9
+        [164.81, 220.0, 261.63, 392.0], // Am7/E
       ];
       let step = 0;
       const playChord = () => {
@@ -299,23 +531,26 @@ class FocusAudioEngine {
           osc.type = 'triangle';
           osc.frequency.value = freq;
           filter.type = 'lowpass';
-          filter.frequency.value = 620;
+          filter.frequency.value = 540;
           gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.linearRampToValueAtTime(0.018, now + 0.35);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+          gain.gain.linearRampToValueAtTime(0.016, now + 1.8);
+          gain.gain.setValueAtTime(0.016, now + 5.2);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 7.8);
           osc.connect(filter).connect(gain).connect(master);
           osc.start(now);
-          osc.stop(now + 3.7);
+          osc.stop(now + 7.9);
         });
       };
       playChord();
-      intervalId = window.setInterval(playChord, 3800);
+      intervalId = window.setInterval(playChord, 5000);
     }
 
     this.activeCleanup = () => {
       if (intervalId !== null) window.clearInterval(intervalId);
       if (this.activeMasterGain === master) this.activeMasterGain = null;
       try {
+        master.gain.cancelScheduledValues(c.currentTime);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), c.currentTime);
         master.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.25);
       } catch {
         // Ignore
