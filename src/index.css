@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'InterVariable';
+  src: url('/assets/fonts/inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --font-ui: 'InterVariable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    --font-editorial: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, monospace;
+    --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+    --fc-accent: #f3ad65;
+    --fc-accent-hover: #f8be82;
+    --fc-accent-ink: #102029;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    font-family: var(--font-ui);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+  letter-spacing: -0.03em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native macOS window drag regions */
+.app-drag {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Superhuman hairline compose rows */
+.compose-row {
+  transition: border-color 140ms var(--ease-snap);
+}
+
+/* Ambient photo drift for living scenes */
+@keyframes ambientDrift {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-ambient-drift {
+  animation: ambientDrift 56s ease-in-out infinite;
+}
+
+@keyframes photoFadeIn {
+  from {
+    opacity: 0.45;
+    transform: scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-photo-in {
+  animation: photoFadeIn 320ms var(--ease-snap);
+}
+
+/* Crisp modal & card snap */
+@keyframes modalSnap {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-snap {
+  animation: modalSnap 140ms var(--ease-snap);
+}
+
+/* Breathing rest orb (4s inhale · 4s hold · 6s exhale = 14s) */
+@keyframes breathePulse {
+  0%, 100% {
+    transform: scale(0.76);
+    opacity: 0.42;
+  }
+  28.5% {
+    transform: scale(1.12);
+    opacity: 0.92;
+  }
+  57% {
+    transform: scale(1.12);
+    opacity: 0.92;
+  }
+}
+
+.breathe-orb {
+  animation: breathePulse 14s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+/* Subtle selection styling */
+::selection {
+  background: rgba(243, 173, 101, 0.32);
+}
+
+/* Hairline scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
+}
+
+/* Respect both OS reduced-motion and user in-app toggle */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

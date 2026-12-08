@@ -1,42 +1,5 @@
-# Dependencies
 node_modules/
-
-# Build outputs
 dist/
-dist-mas/
-dist.previous-*/
-dist-mas.previous-*/
-*.asar
-
-# Local signing material and secrets
-.env
-.env.*
-*.p12
-*.pfx
-*.pem
-*.key
-*.provisionprofile
-*.mobileprovision
-signing/
-
-# Logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# macOS
+release/
 .DS_Store
-
-# Local/temp files
-.overnight-npm-temp-backup/
-test-write-check.txt
-local-write-test.txt
-node_modules.dataless-broken-*/
-
-# iCloud conflict duplicates
-* [0-9].js
-* [0-9].html
-* [0-9].json
-.tmp.driveupload/
-.tmp.drivedownload/
+*.log
