@@ -53,12 +53,15 @@ export function MiniView({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const activeCycle = session.cycles[session.selectedIdx] ?? session.cycles[0];
-  const isOvertime = session.mode === 'sprint' && signedRemainingMs < 0;
+  const isOvertime = session.mode === 'sprint' && signedRemainingMs <= 0;
+  const isBreakDone =
+    session.mode === 'review' && signedRemainingMs <= 0 && !session.timer.running;
+  const isTimeUp = isOvertime || isBreakDone;
   const totalDurMs = Math.max(
     1,
     (session.mode === 'review' ? session.breakMins : session.cycleMins) * 60_000
   );
-  const progressPct = isOvertime
+  const progressPct = isTimeUp
     ? 100
     : Math.min(100, Math.max(0, (1 - Math.max(0, signedRemainingMs) / totalDurMs) * 100));
 
@@ -68,14 +71,40 @@ export function MiniView({
       : formatSignedMMSS(signedRemainingMs);
 
   const isLight = backdrop.isLight;
-  const solidSurfaceBg = isLight ? '#faf8f3' : '#102029';
-  const solidBorder = isLight ? 'rgba(22, 40, 33, 0.16)' : 'rgba(244, 243, 238, 0.15)';
+  const solidSurfaceBg = isTimeUp
+    ? isLight
+      ? '#fff2dc'
+      : '#2c1d0f'
+    : isLight
+    ? '#faf8f3'
+    : '#102029';
+  const solidBorder = isTimeUp
+    ? '#f3ad65'
+    : isLight
+    ? 'rgba(22, 40, 33, 0.16)'
+    : 'rgba(244, 243, 238, 0.15)';
   const solidSheen = isLight
     ? 'inset 0 1px 0 rgba(255, 255, 255, 0.85)'
     : 'inset 0 1px 0 rgba(255, 255, 255, 0.08)';
   const subtleBtn = isLight
     ? 'hover:bg-black/[0.08] text-[#162821]'
     : 'hover:bg-white/[0.12] text-[#f4f3ee]';
+  const alertAccent = isLight ? '#b45309' : '#f3ad65';
+  const alertPillBg = isLight ? '#d97706' : '#f3ad65';
+  const alertPillInk = isLight ? '#ffffff' : '#102029';
+
+  function handlePrimaryClick() {
+    if (isOvertime) {
+      onStartBreak();
+      onExpandStudio();
+      return;
+    }
+    if (isBreakDone) {
+      onExpandStudio();
+      return;
+    }
+    onToggleTimer();
+  }
 
   function openInlinePark() {
     setParking(true);
@@ -94,20 +123,31 @@ export function MiniView({
   if (miniLayout === 'card') {
     return (
       <div
-        className="relative flex flex-col justify-between h-full w-full p-4 select-none rounded-[14px] overflow-hidden"
+        className={`relative flex flex-col justify-between h-full w-full p-4 select-none rounded-[14px] overflow-hidden ${
+          isTimeUp ? 'overtime-pulse' : ''
+        }`}
         style={{
           backgroundColor: solidSurfaceBg,
-          border: `1px solid ${solidBorder}`,
-          boxShadow: solidSheen,
+          border: `${isTimeUp ? 2 : 1}px solid ${solidBorder}`,
+          boxShadow: isTimeUp ? undefined : solidSheen,
           color: backdrop.textColor,
         }}
       >
         <div className="app-drag flex items-center justify-between gap-2">
-          <span className="font-mono-num text-[11px]" style={{ color: backdrop.mutedColor }}>
-            {session.mode === 'review'
-              ? `Break · C${activeCycle.num}`
-              : `Cycle ${activeCycle.num}/${session.cycles.length}`}
-          </span>
+          {isTimeUp ? (
+            <span
+              className="animate-badge-pulse px-2 py-0.5 rounded-full text-[10px] font-bold tracking-[0.06em] uppercase"
+              style={{ backgroundColor: alertPillBg, color: alertPillInk }}
+            >
+              {isBreakDone ? 'Break over' : "Time's up"}
+            </span>
+          ) : (
+            <span className="font-mono-num text-[11px]" style={{ color: backdrop.mutedColor }}>
+              {session.mode === 'review'
+                ? `Break · C${activeCycle.num}`
+                : `Cycle ${activeCycle.num}/${session.cycles.length}`}
+            </span>
+          )}
           <div className="flex items-center gap-0.5 app-no-drag">
             <button
               type="button"
@@ -181,14 +221,18 @@ export function MiniView({
         <div className="flex items-center justify-between gap-1.5 app-no-drag">
           <button
             type="button"
-            onClick={onToggleTimer}
+            onClick={handlePrimaryClick}
             className="h-7 px-3 rounded-[6px] text-xs font-semibold inline-flex items-center gap-1"
             style={{
-              backgroundColor: backdrop.accentColor,
-              color: backdrop.accentInk,
+              backgroundColor: isTimeUp ? alertPillBg : backdrop.accentColor,
+              color: isTimeUp ? alertPillInk : backdrop.accentInk,
             }}
           >
-            {session.timer.running ? (
+            {isOvertime ? (
+              <span>Review &amp; Break →</span>
+            ) : isBreakDone ? (
+              <span>Next Cycle →</span>
+            ) : session.timer.running ? (
               <>
                 <Pause className="w-3 h-3" />
                 <span>Pause</span>
@@ -236,11 +280,13 @@ export function MiniView({
   // Sleek Floating Horizontal Mini Bar
   return (
     <div
-      className="relative flex flex-col justify-between h-full w-full select-none rounded-[13px] overflow-hidden"
+      className={`relative flex flex-col justify-between h-full w-full select-none rounded-[13px] overflow-hidden ${
+        isTimeUp ? 'overtime-pulse' : ''
+      }`}
       style={{
         backgroundColor: solidSurfaceBg,
-        border: `1px solid ${solidBorder}`,
-        boxShadow: solidSheen,
+        border: `${isTimeUp ? 2 : 1}px solid ${solidBorder}`,
+        boxShadow: isTimeUp ? undefined : solidSheen,
         color: backdrop.textColor,
       }}
     >
@@ -271,10 +317,18 @@ export function MiniView({
             </button>
           </form>
         ) : (
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {isTimeUp && (
+              <span
+                className="animate-badge-pulse px-2 py-0.5 rounded-full text-[10px] font-bold tracking-[0.06em] uppercase shrink-0"
+                style={{ backgroundColor: alertPillBg, color: alertPillInk }}
+              >
+                {isBreakDone ? 'Break over' : "Time's up"}
+              </span>
+            )}
             <span
               className="text-[24px] font-extralight tracking-[-0.03em] tabular-nums shrink-0"
-              style={{ color: isOvertime ? '#f3ad65' : backdrop.textColor }}
+              style={{ color: isTimeUp ? alertAccent : backdrop.textColor }}
             >
               {clock}
             </span>
@@ -285,12 +339,17 @@ export function MiniView({
               </div>
               <div
                 className="text-[10.5px] font-mono-num truncate leading-tight mt-0.5"
-                style={{ color: backdrop.mutedColor }}
+                style={{ color: isTimeUp ? alertAccent : backdrop.mutedColor }}
               >
-                {session.mode === 'review'
+                {isOvertime
+                  ? `Block ${activeCycle.num} complete · take a break`
+                  : isBreakDone
+                  ? 'Ready for next cycle'
+                  : session.mode === 'review'
                   ? `Break · C${activeCycle.num}`
-                  : `C${activeCycle.num}/${session.cycles.length}`}
-                {activeCycle.firstStep ? ` · ${activeCycle.firstStep}` : ''}
+                  : `C${activeCycle.num}/${session.cycles.length}${
+                      activeCycle.firstStep ? ` · ${activeCycle.firstStep}` : ''
+                    }`}
               </div>
             </div>
           </div>
@@ -299,14 +358,18 @@ export function MiniView({
         <div className="flex items-center gap-1 shrink-0 app-no-drag">
           <button
             type="button"
-            onClick={onToggleTimer}
-            className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold inline-flex items-center gap-1"
+            onClick={handlePrimaryClick}
+            className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap"
             style={{
-              backgroundColor: backdrop.accentColor,
-              color: backdrop.accentInk,
+              backgroundColor: isTimeUp ? alertPillBg : backdrop.accentColor,
+              color: isTimeUp ? alertPillInk : backdrop.accentInk,
             }}
           >
-            {session.timer.running ? (
+            {isOvertime ? (
+              <span>Review →</span>
+            ) : isBreakDone ? (
+              <span>Next →</span>
+            ) : session.timer.running ? (
               <>
                 <Pause className="w-3 h-3" />
                 <span>Pause</span>
@@ -381,11 +444,17 @@ export function MiniView({
         </div>
       </div>
 
-      {/* 2px progress hairline */}
-      <div className="h-[2px] w-full" style={{ backgroundColor: backdrop.lineColor }}>
+      {/* 2px progress hairline (3px glowing amber when time is up) */}
+      <div
+        className={isTimeUp ? 'h-[3px] w-full' : 'h-[2px] w-full'}
+        style={{ backgroundColor: backdrop.lineColor }}
+      >
         <div
           className="h-full transition-[width] duration-300"
-          style={{ width: `${progressPct}%`, backgroundColor: backdrop.accentColor }}
+          style={{
+            width: `${progressPct}%`,
+            backgroundColor: isTimeUp ? alertPillBg : backdrop.accentColor,
+          }}
         />
       </div>
     </div>

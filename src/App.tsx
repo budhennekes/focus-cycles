@@ -234,16 +234,25 @@ export default function App() {
     session.cycles.length,
   ]);
 
-  // Fire completion chime & macOS notification once when crossing 00:00
+  // Fire completion chime & macOS notification once when crossing 00:00,
+  // plus one gentle overtime reminder chime at +01:00 if still working.
+  const overtimeRemindedRef = useRef(false);
+
+  useEffect(() => {
+    if (signedRemainingMs > 0 || session.mode !== 'sprint') {
+      overtimeRemindedRef.current = false;
+    }
+  }, [signedRemainingMs, session.mode]);
+
   useEffect(() => {
     if (isSecondaryWindow) return;
     if (!session.timer.running || session.timer.endAt === null) return;
     if (signedRemainingMs <= 0 && !session.timer.overtimeChimed) {
-      focusAudio.chime(db.appearance.chime);
       const isBreak = session.mode === 'review';
+      focusAudio.chime(db.appearance.chime, isBreak ? 'break' : 'sprint');
       void window.focusCyclesBridge
         ?.notify(
-          isBreak ? 'Break finished' : `Cycle ${activeCycle.num} complete`,
+          isBreak ? 'Break finished' : `Time's up · Cycle ${activeCycle.num} complete`,
           isBreak
             ? 'Ready for the next cycle.'
             : activeCycle.target
@@ -264,6 +273,14 @@ export default function App() {
           },
         },
       }));
+    } else if (
+      session.mode === 'sprint' &&
+      session.timer.overtimeChimed &&
+      signedRemainingMs <= -60_000 &&
+      !overtimeRemindedRef.current
+    ) {
+      overtimeRemindedRef.current = true;
+      focusAudio.chime(db.appearance.chime, 'reminder');
     }
   }, [
     isSecondaryWindow,
@@ -446,7 +463,7 @@ export default function App() {
       handleStartSprint();
       return;
     }
-    if (session.mode === 'sprint' && signedRemainingMs < 0) {
+    if (session.mode === 'sprint' && signedRemainingMs <= 0) {
       handleStartBreak();
       return;
     }

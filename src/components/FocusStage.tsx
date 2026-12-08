@@ -92,19 +92,29 @@ export function FocusStage({
 
   const activeCycle = session.cycles[session.selectedIdx] ?? session.cycles[0];
   const isLight = backdrop.isLight;
-  const isOvertime = session.mode === 'sprint' && signedRemainingMs < 0;
+  const isOvertime = session.mode === 'sprint' && signedRemainingMs <= 0;
+  const isBreakDone =
+    session.mode === 'review' && signedRemainingMs <= 0 && !session.timer.running;
+  const alertAccent = isLight ? '#b45309' : '#f3ad65';
+  const alertPillBg = isLight ? '#d97706' : '#f3ad65';
+  const alertPillInk = isLight ? '#ffffff' : '#102029';
 
   const totalDurMs = Math.max(
     1,
     (session.mode === 'review' ? session.breakMins : session.cycleMins) * 60_000
   );
-  const progressPct = isOvertime
-    ? 100
-    : Math.min(100, Math.max(0, (1 - Math.max(0, signedRemainingMs) / totalDurMs) * 100));
+  const progressPct =
+    isOvertime || isBreakDone
+      ? 100
+      : Math.min(100, Math.max(0, (1 - Math.max(0, signedRemainingMs) / totalDurMs) * 100));
 
   const parkedOpenCount = session.parked.filter((p) => !p.resolved).length;
   const isGhostActive =
-    ghosted && session.mode === 'sprint' && session.timer.running && focusLayout === 'immersive';
+    !isOvertime &&
+    ghosted &&
+    session.mode === 'sprint' &&
+    session.timer.running &&
+    focusLayout === 'immersive';
 
   const glassBtnStyle = isLight
     ? {
@@ -150,7 +160,9 @@ export function FocusStage({
           : 'Session complete'
       }
       onMouseMove={onUserActivity}
-      className="relative z-20 flex flex-col h-full w-full overflow-hidden select-none"
+      className={`relative z-20 flex flex-col h-full w-full overflow-hidden select-none ${
+        isOvertime || isBreakDone ? 'overtime-pulse' : ''
+      }`}
       style={{ color: backdrop.textColor }}
     >
       {/* Top minimal native macOS header */}
@@ -260,25 +272,39 @@ export function FocusStage({
           {/* Left Hero Stage (Hermes Preview.png layout) */}
           <section className="flex-1 flex flex-col justify-end px-8 sm:px-12 pb-10 pt-6 overflow-y-auto">
             <div className="max-w-[600px]">
-              <div className="flex items-center gap-3 text-[14px] mb-1">
-                <span className="font-medium">
-                  {session.totalCycles === 1 ? 'Sprint' : 'Focus'}
-                </span>
-                <span style={{ color: backdrop.mutedColor }}>
-                  {session.totalCycles === 1
-                    ? 'One focus block'
-                    : `Block ${activeCycle.num} of ${session.cycles.length} · ${getCycleStartTimeLabel(
-                        session,
-                        session.selectedIdx
-                      )}`}
-                </span>
-              </div>
+              {isOvertime ? (
+                <div className="mb-3 inline-flex items-center gap-2.5">
+                  <span
+                    className="animate-badge-pulse px-2.5 py-1 rounded-full text-[11px] font-bold tracking-[0.06em] uppercase"
+                    style={{ backgroundColor: alertPillBg, color: alertPillInk }}
+                  >
+                    Time&apos;s up
+                  </span>
+                  <span className="text-[13.5px] font-medium" style={{ color: alertAccent }}>
+                    Block {activeCycle.num} complete · press Space to review
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 text-[14px] mb-1">
+                  <span className="font-medium">
+                    {session.totalCycles === 1 ? 'Sprint' : 'Focus'}
+                  </span>
+                  <span style={{ color: backdrop.mutedColor }}>
+                    {session.totalCycles === 1
+                      ? 'One focus block'
+                      : `Block ${activeCycle.num} of ${session.cycles.length} · ${getCycleStartTimeLabel(
+                          session,
+                          session.selectedIdx
+                        )}`}
+                  </span>
+                </div>
+              )}
 
               <div
                 data-testid="sprint-clock"
                 className="text-[88px] sm:text-[116px] xl:text-[128px] font-extralight leading-[0.98] tracking-[-0.04em] tabular-nums my-2"
                 style={{
-                  color: isOvertime ? '#f3ad65' : backdrop.textColor,
+                  color: isOvertime ? alertAccent : backdrop.textColor,
                   textShadow: isLight ? 'none' : '0 4px 30px rgba(0,0,0,0.32)',
                 }}
               >
@@ -538,11 +564,25 @@ export function FocusStage({
               <div className="h-5" />
             )}
 
+            {isOvertime && (
+              <div className="mb-4 inline-flex items-center gap-2">
+                <span
+                  className="animate-badge-pulse px-2.5 py-1 rounded-full text-[11px] font-bold tracking-[0.06em] uppercase"
+                  style={{ backgroundColor: alertPillBg, color: alertPillInk }}
+                >
+                  Time&apos;s up
+                </span>
+                <span className="text-[13px] font-medium" style={{ color: alertAccent }}>
+                  Block {activeCycle.num} complete
+                </span>
+              </div>
+            )}
+
             <div
               data-testid="sprint-clock"
               className="text-[90px] sm:text-[124px] font-extralight leading-[0.94] tracking-[-0.045em] tabular-nums mb-6"
               style={{
-                color: isOvertime ? '#f3ad65' : backdrop.textColor,
+                color: isOvertime ? alertAccent : backdrop.textColor,
                 textShadow: isLight ? 'none' : '0 4px 32px rgba(0,0,0,0.32)',
               }}
             >

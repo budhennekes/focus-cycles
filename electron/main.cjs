@@ -172,6 +172,7 @@ function ensureMiniWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false,
     },
   });
 
@@ -365,6 +366,7 @@ function ensurePopoverWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false,
     },
   });
 
@@ -486,6 +488,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false,
     },
   });
 
@@ -583,6 +586,23 @@ ipcMain.handle('tray:update-title', (_event, title) => {
 
 ipcMain.handle('app:notify', (_event, { title, body }) => {
   try {
+    // Bounce Dock icon subtly on macOS
+    if (process.platform === 'darwin' && app.dock) {
+      try {
+        app.dock.bounce('informational');
+      } catch {
+        // Ignore
+      }
+    }
+
+    // If the main window isn't focused/visible, surface the glowing Time's Up Mini Bar
+    // without stealing keyboard focus so the user immediately sees time is up.
+    const mainFocused =
+      mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused();
+    if (!mainFocused) {
+      showMiniHud(currentMiniLayout);
+    }
+
     if (Notification.isSupported()) {
       const n = new Notification({
         title: String(title || 'Focus Cycles'),

@@ -143,6 +143,26 @@ test('formats menu bar tray status cleanly across modes', () => {
   );
   assert.equal(
     formatTrayStatus({
+      running: true,
+      mode: 'sprint',
+      signedRemainingMs: -14_000,
+      cycleNum: 1,
+      totalCycles: 4,
+    }),
+    'Done +00:14'
+  );
+  assert.equal(
+    formatTrayStatus({
+      running: false,
+      mode: 'review',
+      signedRemainingMs: 0,
+      cycleNum: 1,
+      totalCycles: 4,
+    }),
+    'Break done'
+  );
+  assert.equal(
+    formatTrayStatus({
       running: false,
       mode: 'complete',
       signedRemainingMs: 0,

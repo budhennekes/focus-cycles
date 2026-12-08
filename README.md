@@ -6,7 +6,7 @@ Focus Cycles is a free, offline macOS desktop app built on the Ultraworking Work
 
 ## Download
 
-- **Mac (Apple Silicon):** [Download Focus Cycles 2.0.1](https://github.com/budhennekes/focus-cycles/releases/latest/download/FocusCycles-mac-arm64.zip)
+- **Mac (Apple Silicon):** [Download Focus Cycles 2.0.2](https://github.com/budhennekes/focus-cycles/releases/latest/download/FocusCycles-mac-arm64.zip)
 - **Landing Page:** [budhennekes.github.io/focus-cycles-site](https://budhennekes.github.io/focus-cycles-site/)
 - **Web Edition:** [budhennekes.github.io/focus-cycles](https://budhennekes.github.io/focus-cycles/)
 

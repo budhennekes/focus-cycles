@@ -104,10 +104,11 @@ export function formatTrayStatus(params: {
   if (mode === 'plan') return '';
   const clock = formatSignedMMSS(signedRemainingMs);
   if (mode === 'review') {
+    if (!running && signedRemainingMs <= 0) return 'Break done';
     return running ? `Break ${clock}` : 'Review';
   }
   if (mode === 'sprint') {
-    if (signedRemainingMs < 0) return `${clock} C${cycleNum}/${totalCycles}`;
+    if (signedRemainingMs <= 0) return `Done ${clock}`;
     return running ? `${clock} C${cycleNum}/${totalCycles}` : `⏸ ${clock}`;
   }
   return '';

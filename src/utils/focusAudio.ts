@@ -181,6 +181,7 @@ class FocusAudioEngine {
   private activeAudioEl: HTMLAudioElement | null = null;
   private activeMasterGain: GainNode | null = null;
   private decodedCache = new Map<SoundPreset, AudioBuffer>();
+  private chimeBuffer: AudioBuffer | null = null;
   private playToken = 0;
 
   private ensureCtx(): AudioContext | null {
@@ -236,40 +237,104 @@ class FocusAudioEngine {
     }
   }
 
-  public chime(enabled: boolean): void {
-    if (!enabled) return;
-    // Prefer the bundled Hermes CC0 two-note Soft Chime recording
-    if (typeof Audio !== 'undefined') {
-      try {
-        const el = new Audio(CHIME_FILE);
-        el.volume = Math.max(0.25, Math.min(1, this.volume + 0.15));
-        el.play().catch(() => {
-          this.synthChime();
-        });
-        return;
-      } catch {
-        // Fall back to Web Audio chime
-      }
+  private duckAmbient(c: AudioContext, holdSeconds = 3.0): void {
+    const master = this.activeMasterGain;
+    if (!master) return;
+    try {
+      const now = c.currentTime;
+      const base = Math.max(0.0001, this.volume * 0.9);
+      const ducked = Math.max(0.0001, base * 0.14);
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+      master.gain.linearRampToValueAtTime(ducked, now + 0.14);
+      master.gain.setValueAtTime(ducked, now + holdSeconds);
+      master.gain.linearRampToValueAtTime(base, now + holdSeconds + 1.4);
+    } catch {
+      // Ignore
     }
-    this.synthChime();
   }
 
-  private synthChime(): void {
+  public chime(enabled: boolean, variant: 'sprint' | 'break' | 'reminder' = 'sprint'): void {
+    if (!enabled) return;
+    const c = this.ensureCtx();
+    if (!c) return;
+
+    // Briefly duck any running ambient bed so the completion bell cuts through immediately
+    this.duckAmbient(c, variant === 'reminder' ? 2.0 : 3.2);
+
+    // Play clear resonant Web Audio bell cadence immediately (works even when window is minimized)
+    this.synthChime(c, variant);
+
+    // Layer the acoustic CC0 chime recording on full sprint completion for extra warmth & presence
+    if (variant === 'sprint') {
+      const playAcoustic = (buf: AudioBuffer) => {
+        try {
+          const src = c.createBufferSource();
+          const gain = c.createGain();
+          src.buffer = buf;
+          gain.gain.value = Math.max(0.65, Math.min(1.0, this.volume + 0.25));
+          src.connect(gain).connect(c.destination);
+          src.start(c.currentTime + 0.04);
+        } catch {
+          // Ignore
+        }
+      };
+
+      if (this.chimeBuffer) {
+        playAcoustic(this.chimeBuffer);
+      } else {
+        loadArrayBuffer(CHIME_FILE)
+          .then((arr) => c.decodeAudioData(arr))
+          .then((buf) => {
+            this.chimeBuffer = buf;
+            playAcoustic(buf);
+          })
+          .catch(() => {
+            // Synthesized bell already played
+          });
+      }
+    }
+  }
+
+  private synthChime(c: AudioContext, variant: 'sprint' | 'break' | 'reminder' = 'sprint'): void {
     try {
-      const c = this.ensureCtx();
-      if (!c) return;
       const now = c.currentTime;
-      [528, 792].forEach((freq, i) => {
-        const o = c.createOscillator();
-        const g = c.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(freq, now);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(i === 0 ? 0.095 : 0.032, now + 0.025);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
-        o.connect(g).connect(c.destination);
-        o.start(now);
-        o.stop(now + 2.5);
+      const masterGain = Math.max(0.55, Math.min(1.0, this.volume + 0.25));
+
+      // Warm singing-bowl bell cadence: unmistakable, pleasant, never harsh
+      const sequence: Array<{ freq: number; offset: number; dur: number; amp: number }> =
+        variant === 'break'
+          ? [
+              { freq: 587.33, offset: 0, dur: 1.5, amp: 0.22 }, // D5
+              { freq: 880.0, offset: 0.24, dur: 2.1, amp: 0.24 }, // A5
+            ]
+          : variant === 'reminder'
+          ? [
+              { freq: 659.25, offset: 0, dur: 1.4, amp: 0.16 }, // E5
+              { freq: 523.25, offset: 0.28, dur: 1.8, amp: 0.14 }, // C5
+            ]
+          : [
+              { freq: 523.25, offset: 0, dur: 2.2, amp: 0.24 }, // C5
+              { freq: 659.25, offset: 0.26, dur: 2.3, amp: 0.22 }, // E5
+              { freq: 783.99, offset: 0.54, dur: 2.9, amp: 0.26 }, // G5
+            ];
+
+      sequence.forEach(({ freq, offset, dur, amp }) => {
+        const start = now + offset;
+        // Fundamental + soft bell overtone (2x)
+        [1, 2].forEach((mult, idx) => {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * mult, start);
+          const peak = amp * masterGain * (idx === 0 ? 1 : 0.24);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(peak, start + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + dur * (idx === 0 ? 1 : 0.55));
+          osc.connect(gain).connect(c.destination);
+          osc.start(start);
+          osc.stop(start + dur + 0.08);
+        });
       });
     } catch {
       // Ignore
