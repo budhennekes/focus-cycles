@@ -360,7 +360,7 @@ export function WorkTab({
                 else onStartSprint();
               }
             }}
-            placeholder="Your opening step"
+            placeholder="e.g. Open the doc and write three headings"
             className="w-full text-[15px] bg-transparent focus:outline-none placeholder:opacity-45"
           />
         </div>
@@ -457,7 +457,9 @@ export function WorkTab({
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
             )}
             <span>
-              {activeCycle.hazard ? `Hazard: ${activeCycle.hazard}` : 'Hazards'}
+              {activeCycle.hazard
+                ? `Watch out for: ${activeCycle.hazard}`
+                : 'Likely distraction (optional)'}
             </span>
           </button>
 

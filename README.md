@@ -2,23 +2,30 @@
 
 Finish the work block you sat down to do.
 
-Focus Cycles is a free, offline macOS desktop app built on the Ultraworking Work Cycles method. Name one concrete target, write the first step, park stray thoughts with one keystroke, and score every block when the bell rings.
+Focus Cycles is a free, offline macOS desktop app built around a simple three-part focus loop: spend sixty seconds naming one concrete target and your first physical step, work for 30 to 50 minutes while parking stray thoughts with one keystroke, and score what happened when the bell rings.
+
+*(Inspired by the structured work-cycle routine popularized by Ultraworking's spreadsheets, rebuilt as a calm, keyboard-first Mac app where every prompt is optional.)*
 
 ## Download
 
-- **Mac (Apple Silicon):** [Download Focus Cycles 2.0.2](https://github.com/budhennekes/focus-cycles/releases/latest/download/FocusCycles-mac-arm64.zip)
+- **Mac (Apple Silicon):** [Download Focus Cycles 2.0.3](https://github.com/budhennekes/focus-cycles/releases/latest/download/FocusCycles-mac-arm64.zip)
 - **Landing Page:** [budhennekes.github.io/focus-cycles-site](https://budhennekes.github.io/focus-cycles-site/)
 - **Web Edition:** [budhennekes.github.io/focus-cycles](https://budhennekes.github.io/focus-cycles/)
 
-## What's inside
+## How a focus cycle works
 
-- **2-step interactive onboarding:** Pick a cadence (`Sprint` 30m, `Work Block` 40m, `Deep Session` 50m), watch your cycle timeline update live, name your target, choose a sound, and start in under a minute.
-- **Work Cycles without the spreadsheet:** `Prepare` → `Cycles` (target, first move, 1-tap energy/morale, repeat blocker chips) → `Review` (`Yes / Half / No`, carryover, parked thoughts, breathing break) → `Debrief` (Session Pulse chart) → `History` (credited focus time, hit rate, streak, recurring blockers, Markdown & CSV export).
-- **Solid floating Mini Bar when minimized:** Minimizing the window (or pressing `⌘M`) floats a crisp, always-on-top Mini Bar across macOS Spaces with live countdown, `+2m`, sound toggle, and inline distraction parking.
-- **Menu Bar timer (`⌘⇧F`):** Live monospaced countdown in the macOS menu bar with a quick popover.
-- **Continuous offline audio (`M`):** Bundled CC0 `Broad Rain`, `Still Air`, and `Soft Chime`, plus `Brown Noise` and `Lofi` — all crossfaded in Web Audio so loops run continuously without gaps or drops in volume.
-- **21 bundled scenes (`B`):** Nature photographs, daylight paintings, paper/graphite solids, and custom photo upload.
-- **Local atomic storage:** Saved on your Mac at `~/Library/Application Support/Focus Cycles/focus-cycles-data.json` with a `.bak.json` backup. Zero network requests at runtime.
+1. **Plan (60 seconds):** Pick a single 30-minute sprint or a 3-to-4 block session. Name one concrete target, write the exact first step to begin, and note any distraction likely to pull you off track.
+2. **Focus (30–50 minutes):** Work alongside continuous crossfaded audio and a solid floating Mini Bar. When a stray thought hits mid-block, press `D` to park it in your break list instead of opening a new tab.
+3. **Review & Break (5–10 minutes):** At the bell, ambient audio ducks while a warm chime rings and the Mini Bar pulses amber so you never blow past the end. Mark the block `Yes`, `Half`, or `No`, review parked thoughts, rest, and watch your real hit rate, peak focus hour, and recurring blockers emerge over time.
+
+## Highlights
+
+- **Clear 2-step onboarding:** Explains the Plan → Focus → Review loop in seconds and gets you into Block 1 immediately.
+- **Unmistakable Time's Up alerts:** Ambient audio ducks smoothly for a warm bell chime, the Mini Bar pulses amber with a `TIME'S UP` badge and one-click `Review →` button, and the HUD surfaces automatically across macOS Spaces without stealing focus.
+- **Solid floating Mini Bar (`⌘M`) + Menu Bar timer (`⌘⇧F`):** Minimize the window and keep your timer, `+2m`, sound toggle, and inline distraction parking pinned above your editor.
+- **Continuous offline audio (`M`):** Bundled CC0 `Broad Rain`, `Still Air`, and `Soft Chime`, plus `Brown Noise` and `Lofi`, all equal-power crossfaded so loops never gap or dip.
+- **21 bundled scenes (`B`):** Nature photographs, daylight paintings, tactile paper/graphite solids, and custom photo upload.
+- **Local atomic storage:** Saved on your Mac at `~/Library/Application Support/Focus Cycles/focus-cycles-data.json` with automatic `.bak.json` backups and Markdown / CSV export. Zero network requests at runtime.
 
 ## Development
 

@@ -129,12 +129,12 @@ export function WelcomeOnboarding({
           </div>
 
           <div className="p-6 sm:p-8">
-            {/* STEP 1: Live Cadence + Immediate Target */}
+            {/* STEP 1: Plain-English Rhythm + Live Cadence + Immediate Target */}
             {step === 0 && (
               <div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <h1 className="font-editorial text-[32px] sm:text-[36px] font-normal leading-[1.1]">
-                    Work in cycles.
+                  <h1 className="font-editorial text-[30px] sm:text-[34px] font-normal leading-[1.1]">
+                    Focus in short, clear blocks.
                   </h1>
                   <span
                     className="font-mono-num text-[11px] shrink-0"
@@ -145,15 +145,58 @@ export function WelcomeOnboarding({
                 </div>
 
                 <p
-                  className="mt-2 text-[13px] tracking-[0.01em]"
+                  className="mt-2 text-[13px] leading-relaxed"
                   style={{ color: backdrop.mutedColor }}
                 >
-                  Plan · Sprint · Review · Repeat
+                  Each cycle pairs one concrete target with a quick check-in when the bell rings.
                 </p>
+
+                {/* 3-Beat Visual Loop Strip (teaches the method in 3 seconds) */}
+                <div
+                  className="mt-4 grid grid-cols-3 gap-2 py-2.5 px-3 rounded-[10px]"
+                  style={{
+                    backgroundColor: isLight ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.04)',
+                    border: `1px solid ${backdrop.lineColor}`,
+                  }}
+                >
+                  <div>
+                    <div
+                      className="font-mono-num text-[10px] font-semibold"
+                      style={{ color: backdrop.accentColor }}
+                    >
+                      1 · PLAN (60s)
+                    </div>
+                    <div className="mt-0.5 text-[11.5px] leading-snug opacity-90">
+                      Pick target &amp; first step
+                    </div>
+                  </div>
+                  <div>
+                    <div
+                      className="font-mono-num text-[10px] font-semibold"
+                      style={{ color: backdrop.accentColor }}
+                    >
+                      2 · FOCUS
+                    </div>
+                    <div className="mt-0.5 text-[11.5px] leading-snug opacity-90">
+                      Park distractions with D
+                    </div>
+                  </div>
+                  <div>
+                    <div
+                      className="font-mono-num text-[10px] font-semibold"
+                      style={{ color: backdrop.accentColor }}
+                    >
+                      3 · REVIEW
+                    </div>
+                    <div className="mt-0.5 text-[11.5px] leading-snug opacity-90">
+                      Score Yes / Half / No
+                    </div>
+                  </div>
+                </div>
 
                 {/* Cadence Picker */}
                 <div
-                  className="mt-6 grid grid-cols-3 gap-2"
+                  className="mt-4 grid grid-cols-3 gap-2"
                   role="radiogroup"
                   aria-label="Session length"
                 >
@@ -240,7 +283,7 @@ export function WelcomeOnboarding({
                     className="block text-[11.5px] font-medium mb-1.5"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    What are you trying to finish?
+                    What do you want to finish in Block 1?
                   </label>
                   <input
                     ref={goalRef}
@@ -255,7 +298,7 @@ export function WelcomeOnboarding({
                       }
                     }}
                     placeholder="Draft the Q3 memo, fix auth, ship landing page…"
-                    className="w-full text-[18px] font-medium tracking-tight bg-transparent focus:outline-none placeholder:font-normal placeholder:opacity-40"
+                    className="w-full text-[17.5px] font-medium tracking-tight bg-transparent focus:outline-none placeholder:font-normal placeholder:opacity-40"
                   />
                 </div>
 
@@ -270,7 +313,7 @@ export function WelcomeOnboarding({
                       className="block text-[11.5px] font-medium mb-1.5"
                       style={{ color: backdrop.mutedColor }}
                     >
-                      First action
+                      Exact first step <span className="opacity-65">(makes starting easy)</span>
                     </label>
                     <input
                       ref={firstStepRef}
@@ -292,7 +335,7 @@ export function WelcomeOnboarding({
                     className="mt-3 text-xs font-medium opacity-70 hover:opacity-100 transition-opacity"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    + Add first action
+                    + Add your exact first step
                   </button>
                 )}
 
@@ -326,7 +369,7 @@ export function WelcomeOnboarding({
               <div>
                 <div className="flex items-baseline justify-between gap-2">
                   <h1 className="font-editorial text-[30px] sm:text-[34px] font-normal leading-[1.1]">
-                    Clear the runway.
+                    Protect this block.
                   </h1>
                   <span
                     className="font-mono-num text-[11px] shrink-0"
@@ -336,9 +379,20 @@ export function WelcomeOnboarding({
                   </span>
                 </div>
 
+                <p
+                  className="mt-2 text-[13px] leading-relaxed"
+                  style={{ color: backdrop.mutedColor }}
+                >
+                  Spot distractions before they happen. Mid-block, press{' '}
+                  <kbd className="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-black/15">
+                    D
+                  </kbd>{' '}
+                  to park stray thoughts for your break.
+                </p>
+
                 {/* Likely distraction */}
                 <div
-                  className="mt-6 pb-4"
+                  className="mt-5 pb-4"
                   style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
                 >
                   <label
@@ -346,7 +400,8 @@ export function WelcomeOnboarding({
                     className="block text-[11.5px] font-medium mb-1.5"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    Likely distraction
+                    What&apos;s most likely to pull you off track?{' '}
+                    <span className="opacity-65">(optional)</span>
                   </label>
                   <input
                     ref={hazardRef}
@@ -459,7 +514,7 @@ export function WelcomeOnboarding({
                         color: backdrop.accentInk,
                       }}
                     >
-                      <span>Start Cycle 1</span>
+                      <span>Start Block 1</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
