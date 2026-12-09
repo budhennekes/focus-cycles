@@ -646,14 +646,16 @@ export default function App() {
       setNowMs(now);
       setDb((prev) => {
         const s = prev.session;
-        const goal = answers.goal.trim();
+        const sessionGoal = answers.sessionGoal.trim();
+        const sessionDone = answers.sessionDone.trim();
+        const blockTarget = answers.blockTarget.trim();
         const first = answers.firstStep.trim();
         const haz = answers.hazard.trim();
         const nextCycles = s.cycles.map((c, idx) =>
           idx === 0
             ? {
                 ...c,
-                target: goal || c.target,
+                target: blockTarget || (s.totalCycles === 1 ? sessionGoal : '') || c.target,
                 firstStep: first || c.firstStep,
                 hazard: haz || c.hazard,
               }
@@ -668,7 +670,8 @@ export default function App() {
             ...s,
             prepare: {
               ...s.prepare,
-              accomplish: s.totalCycles > 1 ? goal || s.prepare.accomplish : s.prepare.accomplish,
+              accomplish: sessionGoal || s.prepare.accomplish,
+              complete: sessionDone || s.prepare.complete,
               risks: haz || s.prepare.risks,
             },
             cycles: nextCycles,

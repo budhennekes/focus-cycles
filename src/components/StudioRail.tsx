@@ -149,22 +149,22 @@ export function StudioRail({
           </p>
         )}
 
-        <div className="mt-5 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onStartSprint}
-            className="inline-flex items-center gap-2 h-9 px-4 rounded-[8px] text-[13px] font-semibold tracking-tight transition-transform active:scale-[0.98]"
-            style={{
-              backgroundColor: backdrop.accentColor,
-              color: backdrop.accentInk,
-            }}
-          >
-            <Play className="w-3 h-3 fill-current" aria-hidden="true" />
-            <span>
-              {session.timer.running ? 'Focus View' : `Start Cycle ${activeCycle.num}`}
-            </span>
-          </button>
-        </div>
+        {session.timer.running && (
+          <div className="mt-5 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onStartSprint}
+              className="inline-flex items-center gap-2 h-9 px-4 rounded-[8px] text-[13px] font-semibold tracking-tight transition-transform active:scale-[0.98]"
+              style={{
+                backgroundColor: backdrop.accentColor,
+                color: backdrop.accentInk,
+              }}
+            >
+              <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+              <span>Return to Focus View</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Bottom: Your Session Schedule & Hermes Hairline Progress Segments */}

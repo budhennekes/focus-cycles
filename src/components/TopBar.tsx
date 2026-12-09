@@ -28,8 +28,8 @@ interface TopBarProps {
 }
 
 const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'work', label: 'Cycles' },
-  { id: 'prepare', label: 'Prepare' },
+  { id: 'prepare', label: 'Session' },
+  { id: 'work', label: 'Blocks' },
   { id: 'debrief', label: 'Debrief' },
   { id: 'history', label: 'History' },
 ];

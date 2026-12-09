@@ -51,13 +51,20 @@ export function PrepareTab({
 
   return (
     <div className="w-full max-w-[640px] mx-auto px-5 sm:px-8 pt-6 pb-12">
-      <div className="mb-5 flex items-baseline justify-between gap-2">
-        <h1 className="font-editorial text-[28px] sm:text-[32px] font-normal leading-tight">
-          Prepare
-        </h1>
-        <span className="font-mono-num text-[11.5px]" style={{ color: backdrop.mutedColor }}>
-          {formatDurationMins(timedMins)} · Ends {getSessionEndTimeLabel(session)}
-        </span>
+      <div className="mb-5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="font-editorial text-[28px] sm:text-[32px] font-normal leading-tight">
+            Session Plan
+          </h1>
+          <span className="font-mono-num text-[11.5px]" style={{ color: backdrop.mutedColor }}>
+            {formatDurationMins(timedMins)} · Ends {getSessionEndTimeLabel(session)}
+          </span>
+        </div>
+        <p className="mt-1 text-[13px]" style={{ color: backdrop.mutedColor }}>
+          {session.totalCycles === 1
+            ? 'Optional high-level context before your sprint.'
+            : `High-level goal across all ${session.totalCycles} blocks. Next, set each block's smaller target.`}
+        </p>
       </div>
 
       {/* Inline Schedule Strip */}
@@ -373,7 +380,7 @@ export function PrepareTab({
             color: backdrop.accentInk,
           }}
         >
-          <span>Plan Cycle 1</span>
+          <span>{session.totalCycles === 1 ? 'Go to Sprint' : 'Plan Block 1'}</span>
           <kbd className="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-black/15">
             ⌘↵
           </kbd>

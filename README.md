@@ -1,6 +1,6 @@
 # Focus Cycles
 
-Finish the work block you sat down to do.
+Finish the work you sat down to do.
 
 Focus Cycles is a free, offline macOS desktop app built around a simple three-part focus loop: spend sixty seconds naming one concrete target and your first physical step, work for 30 to 50 minutes while parking stray thoughts with one keystroke, and score what happened when the bell rings.
 
@@ -8,7 +8,7 @@ Focus Cycles is a free, offline macOS desktop app built around a simple three-pa
 
 ## Download
 
-- **Mac (Apple Silicon):** [Download Focus Cycles 2.0.3](https://github.com/budhennekes/focus-cycles/releases/latest/download/FocusCycles-mac-arm64.zip)
+- **Mac (Apple Silicon):** [Download Focus Cycles 2.1.0](https://github.com/budhennekes/focus-cycles/releases/latest/download/FocusCycles-mac-arm64.zip)
 - **Landing Page:** [budhennekes.github.io/focus-cycles-site](https://budhennekes.github.io/focus-cycles-site/)
 - **Web Edition:** [budhennekes.github.io/focus-cycles](https://budhennekes.github.io/focus-cycles/)
 

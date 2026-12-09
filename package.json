@@ -1,7 +1,7 @@
 {
   "name": "focus-cycles-electron",
   "productName": "Focus Cycles",
-  "version": "2.0.3",
+  "version": "2.1.0",
   "private": true,
   "description": "Calm, offline macOS desktop app for structured deep-work cycles.",
   "main": "electron/main.cjs",

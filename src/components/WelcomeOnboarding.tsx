@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight, Volume2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, Layers, Volume2, Zap } from 'lucide-react';
 import type { BackdropDefinition } from '../constants/backdrops';
 import type { SoundPreset, WorkSession } from '../types/cycles';
 import {
-  CADENCE_PRESETS,
   COMMON_HAZARDS,
-  getCycleStartTimeLabel,
+  formatDurationMins,
   getSessionEndTimeLabel,
+  getTimedSessionMinutes,
 } from '../utils/cyclesEngine';
 import { SOUND_PRESETS } from '../utils/focusAudio';
 import { AppLogo } from './AppLogo';
 
 export interface OnboardingAnswers {
-  goal: string;
+  sessionGoal: string;
+  sessionDone: string;
+  blockTarget: string;
   firstStep: string;
   hazard: string;
 }
@@ -29,6 +31,17 @@ interface WelcomeOnboardingProps {
   onSkip: () => void;
 }
 
+type FlowMode = 'sprint' | 'session';
+type StepId = 'choose' | 'session-plan' | 'block-one';
+
+const SPRINT_DURATIONS = [25, 30, 45, 60];
+const SESSION_BLOCK_COUNTS = [2, 3, 4, 5, 6];
+const SESSION_RHYTHMS = [
+  { label: '30m / 10m', cycleMins: 30, breakMins: 10 },
+  { label: '40m / 10m', cycleMins: 40, breakMins: 10 },
+  { label: '50m / 10m', cycleMins: 50, breakMins: 10 },
+];
+
 export function WelcomeOnboarding({
   session,
   backdrop,
@@ -40,45 +53,98 @@ export function WelcomeOnboarding({
   onComplete,
   onSkip,
 }: WelcomeOnboardingProps) {
-  const [step, setStep] = useState<0 | 1>(0);
-  const [goal, setGoal] = useState(
-    () => session.prepare.accomplish || session.cycles[0]?.target || ''
+  const [flowMode, setFlowMode] = useState<FlowMode>(() =>
+    session.totalCycles === 1 ? 'sprint' : 'session'
   );
-  const [firstStep, setFirstStep] = useState(() => session.cycles[0]?.firstStep || '');
-  const [showFirstStep, setShowFirstStep] = useState(() => Boolean(session.cycles[0]?.firstStep));
-  const [hazard, setHazard] = useState(
-    () => session.cycles[0]?.hazard || session.prepare.risks || ''
-  );
+  const [step, setStep] = useState<StepId>('choose');
 
-  const goalRef = useRef<HTMLInputElement | null>(null);
+  const [sessionGoal, setSessionGoal] = useState(() => session.prepare.accomplish || '');
+  const [sessionDone, setSessionDone] = useState(() => session.prepare.complete || '');
+  const [hazard, setHazard] = useState(
+    () => session.prepare.risks || session.cycles[0]?.hazard || ''
+  );
+  const [blockTarget, setBlockTarget] = useState(() => session.cycles[0]?.target || '');
+  const [firstStep, setFirstStep] = useState(() => session.cycles[0]?.firstStep || '');
+
+  const sessionGoalRef = useRef<HTMLInputElement | null>(null);
+  const sessionDoneRef = useRef<HTMLInputElement | null>(null);
+  const blockTargetRef = useRef<HTMLInputElement | null>(null);
   const firstStepRef = useRef<HTMLInputElement | null>(null);
-  const hazardRef = useRef<HTMLInputElement | null>(null);
 
   const isLight = backdrop.isLight;
 
   useEffect(() => {
-    if (step === 0) {
-      window.setTimeout(() => goalRef.current?.focus(), 40);
-    } else {
-      window.setTimeout(() => hazardRef.current?.focus(), 40);
+    if (step === 'session-plan') {
+      window.setTimeout(() => sessionGoalRef.current?.focus(), 40);
+    } else if (step === 'block-one') {
+      window.setTimeout(() => blockTargetRef.current?.focus(), 40);
     }
   }, [step]);
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (step === 0) {
-      setStep(1);
-      return;
+  function selectMode(nextMode: FlowMode) {
+    setFlowMode(nextMode);
+    if (nextMode === 'sprint') {
+      onSelectCadence({
+        totalCycles: 1,
+        cycleMins: SPRINT_DURATIONS.includes(session.cycleMins) ? session.cycleMins : 30,
+        breakMins: 5,
+      });
+    } else {
+      const nextCount = session.totalCycles >= 2 ? session.totalCycles : 4;
+      const nextMins = [30, 40, 50].includes(session.cycleMins) ? session.cycleMins : 30;
+      onSelectCadence({
+        totalCycles: nextCount,
+        cycleMins: nextMins,
+        breakMins: 10,
+      });
     }
-    onComplete({ goal, firstStep, hazard }, true);
   }
 
-  const progressPct = step === 0 ? 50 : 100;
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (step === 'choose') {
+      setStep(flowMode === 'sprint' ? 'block-one' : 'session-plan');
+      return;
+    }
+    if (step === 'session-plan') {
+      setStep('block-one');
+      return;
+    }
+    onComplete(
+      {
+        sessionGoal: flowMode === 'session' ? sessionGoal : '',
+        sessionDone: flowMode === 'session' ? sessionDone : '',
+        blockTarget,
+        firstStep,
+        hazard,
+      },
+      true
+    );
+  }
+
+  function handleBack() {
+    if (step === 'block-one') {
+      setStep(flowMode === 'session' ? 'session-plan' : 'choose');
+    } else if (step === 'session-plan') {
+      setStep('choose');
+    }
+  }
+
+  const totalSteps = flowMode === 'sprint' ? 2 : 3;
+  const currentStepNum =
+    step === 'choose' ? 1 : step === 'session-plan' ? 2 : flowMode === 'sprint' ? 2 : 3;
+  const progressPct = Math.round((currentStepNum / totalSteps) * 100);
+
+  const timedMins = getTimedSessionMinutes(
+    session.totalCycles,
+    session.cycleMins,
+    session.breakMins
+  );
+
+  const subtleBg = isLight ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.045)';
   const chipStyle = isLight
     ? 'bg-black/[0.06] hover:bg-black/[0.11] text-[#162821] border border-black/[0.10]'
     : 'bg-[#0e1e28]/60 hover:bg-[#0e1e28]/80 text-[#f4f3ee] border border-white/[0.18] backdrop-blur-md';
-
-  const revealFirstStep = showFirstStep || goal.trim().length > 0;
 
   return (
     <div
@@ -113,7 +179,7 @@ export function WelcomeOnboarding({
       <div className="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
         <form
           onSubmit={handleSubmit}
-          className="relative w-full max-w-[540px] rounded-[16px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.42)] overflow-hidden animate-modal-snap"
+          className="relative w-full max-w-[548px] rounded-[16px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.42)] overflow-hidden animate-modal-snap"
           style={{
             backgroundColor: backdrop.panelBgElevated,
             border: `1px solid ${backdrop.lineColor}`,
@@ -129,214 +195,245 @@ export function WelcomeOnboarding({
           </div>
 
           <div className="p-6 sm:p-8">
-            {/* STEP 1: Plain-English Rhythm + Live Cadence + Immediate Target */}
-            {step === 0 && (
+            {/* ==================== STEP 1: SPRINT VS SESSION ==================== */}
+            {step === 'choose' && (
               <div>
                 <div className="flex items-baseline justify-between gap-2">
                   <h1 className="font-editorial text-[30px] sm:text-[34px] font-normal leading-[1.1]">
-                    Focus in short, clear blocks.
+                    How are you working?
                   </h1>
                   <span
                     className="font-mono-num text-[11px] shrink-0"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    1 / 2
+                    1 / {totalSteps}
                   </span>
                 </div>
 
                 <p
-                  className="mt-2 text-[13px] leading-relaxed"
+                  className="mt-2 text-[13.5px] leading-relaxed"
                   style={{ color: backdrop.mutedColor }}
                 >
-                  Each cycle pairs one concrete target with a quick check-in when the bell rings.
+                  Jump into one quick sprint, or plan a multi-block session from the top down.
                 </p>
 
-                {/* 3-Beat Visual Loop Strip (teaches the method in 3 seconds) */}
-                <div
-                  className="mt-4 grid grid-cols-3 gap-2 py-2.5 px-3 rounded-[10px]"
-                  style={{
-                    backgroundColor: isLight ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${backdrop.lineColor}`,
-                  }}
-                >
-                  <div>
-                    <div
-                      className="font-mono-num text-[10px] font-semibold"
-                      style={{ color: backdrop.accentColor }}
-                    >
-                      1 · PLAN (60s)
-                    </div>
-                    <div className="mt-0.5 text-[11.5px] leading-snug opacity-90">
-                      Pick target &amp; first step
-                    </div>
-                  </div>
-                  <div>
-                    <div
-                      className="font-mono-num text-[10px] font-semibold"
-                      style={{ color: backdrop.accentColor }}
-                    >
-                      2 · FOCUS
-                    </div>
-                    <div className="mt-0.5 text-[11.5px] leading-snug opacity-90">
-                      Park distractions with D
-                    </div>
-                  </div>
-                  <div>
-                    <div
-                      className="font-mono-num text-[10px] font-semibold"
-                      style={{ color: backdrop.accentColor }}
-                    >
-                      3 · REVIEW
-                    </div>
-                    <div className="mt-0.5 text-[11.5px] leading-snug opacity-90">
-                      Score Yes / Half / No
-                    </div>
-                  </div>
-                </div>
-
-                {/* Cadence Picker */}
-                <div
-                  className="mt-4 grid grid-cols-3 gap-2"
-                  role="radiogroup"
-                  aria-label="Session length"
-                >
-                  {CADENCE_PRESETS.map((r) => {
-                    const selected =
-                      session.totalCycles === r.totalCycles &&
-                      session.cycleMins === r.cycleMins &&
-                      session.breakMins === r.breakMins;
-                    return (
-                      <button
-                        key={r.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() =>
-                          onSelectCadence({
-                            totalCycles: r.totalCycles,
-                            cycleMins: r.cycleMins,
-                            breakMins: r.breakMins,
-                          })
-                        }
-                        className="px-3 py-2.5 rounded-[10px] text-left transition-all"
-                        style={
-                          selected
-                            ? {
-                                backgroundColor: backdrop.accentColor,
-                                color: backdrop.accentInk,
-                                border: `1px solid ${backdrop.accentColor}`,
-                              }
-                            : {
-                                backgroundColor: isLight
-                                  ? 'rgba(0,0,0,0.035)'
-                                  : 'rgba(255,255,255,0.04)',
-                                color: backdrop.textColor,
-                                border: `1px solid ${backdrop.lineColor}`,
-                              }
-                        }
-                      >
-                        <div className="text-[12.5px] font-semibold tracking-tight">{r.title}</div>
-                        <div
-                          className="mt-0.5 font-mono-num text-[11px]"
-                          style={{ opacity: selected ? 0.85 : 0.72 }}
-                        >
-                          {r.meta}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Live Visual Timeline Strip */}
-                <div className="mt-3 flex items-center gap-1.5">
-                  {session.cycles.map((c, idx) => (
-                    <div key={c.id} className="flex-1 min-w-0">
-                      <div
-                        className="h-[3px] rounded-full"
-                        style={{
-                          backgroundColor: idx === 0 ? backdrop.accentColor : backdrop.lineColor,
-                        }}
-                      />
-                      <div
-                        className="mt-1 font-mono-num text-[10px] truncate"
-                        style={{ color: backdrop.mutedColor }}
-                      >
-                        {getCycleStartTimeLabel(session, idx)}
-                      </div>
-                    </div>
-                  ))}
-                  <span
-                    className="font-mono-num text-[10px] pl-1 shrink-0 self-end"
-                    style={{ color: backdrop.mutedColor }}
-                  >
-                    → {getSessionEndTimeLabel(session)}
-                  </span>
-                </div>
-
-                {/* Immediate Target Input */}
-                <div
-                  className="mt-6 pb-3"
-                  style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
-                >
-                  <label
-                    htmlFor="welcome-goal"
-                    className="block text-[11.5px] font-medium mb-1.5"
-                    style={{ color: backdrop.mutedColor }}
-                  >
-                    What do you want to finish in Block 1?
-                  </label>
-                  <input
-                    ref={goalRef}
-                    id="welcome-goal"
-                    type="text"
-                    value={goal}
-                    onChange={(e) => setGoal(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && revealFirstStep) {
-                        e.preventDefault();
-                        firstStepRef.current?.focus();
-                      }
-                    }}
-                    placeholder="Draft the Q3 memo, fix auth, ship landing page…"
-                    className="w-full text-[17.5px] font-medium tracking-tight bg-transparent focus:outline-none placeholder:font-normal placeholder:opacity-40"
-                  />
-                </div>
-
-                {/* Progressive Reveal: First Action */}
-                {revealFirstStep ? (
-                  <div
-                    className="mt-4 pb-3 animate-modal-snap"
-                    style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
-                  >
-                    <label
-                      htmlFor="welcome-first-step"
-                      className="block text-[11.5px] font-medium mb-1.5"
-                      style={{ color: backdrop.mutedColor }}
-                    >
-                      Exact first step <span className="opacity-65">(makes starting easy)</span>
-                    </label>
-                    <input
-                      ref={firstStepRef}
-                      id="welcome-first-step"
-                      type="text"
-                      value={firstStep}
-                      onChange={(e) => setFirstStep(e.target.value)}
-                      placeholder="Open the doc and write three headings…"
-                      className="w-full text-[14.5px] bg-transparent focus:outline-none placeholder:opacity-45"
-                    />
-                  </div>
-                ) : (
+                {/* Two Clear Path Cards */}
+                <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Work mode">
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowFirstStep(true);
-                      window.setTimeout(() => firstStepRef.current?.focus(), 20);
-                    }}
-                    className="mt-3 text-xs font-medium opacity-70 hover:opacity-100 transition-opacity"
-                    style={{ color: backdrop.mutedColor }}
+                    role="radio"
+                    aria-checked={flowMode === 'sprint'}
+                    onClick={() => selectMode('sprint')}
+                    className="p-4 rounded-[12px] text-left transition-all flex flex-col justify-between"
+                    style={
+                      flowMode === 'sprint'
+                        ? {
+                            backgroundColor: isLight
+                              ? 'rgba(22, 40, 33, 0.08)'
+                              : 'rgba(243, 173, 101, 0.14)',
+                            border: `1.5px solid ${backdrop.accentColor}`,
+                          }
+                        : {
+                            backgroundColor: subtleBg,
+                            border: `1px solid ${backdrop.lineColor}`,
+                          }
+                    }
                   >
-                    + Add your exact first step
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[14.5px] font-semibold tracking-tight">
+                        Quick Sprint
+                      </span>
+                      <Zap
+                        className="w-4 h-4 shrink-0"
+                        style={{
+                          color: flowMode === 'sprint' ? backdrop.accentColor : backdrop.mutedColor,
+                        }}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p
+                      className="mt-1.5 text-[12.5px] leading-snug"
+                      style={{ color: backdrop.mutedColor }}
+                    >
+                      1 block. Name one task and start right away.
+                    </p>
                   </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={flowMode === 'session'}
+                    onClick={() => selectMode('session')}
+                    className="p-4 rounded-[12px] text-left transition-all flex flex-col justify-between"
+                    style={
+                      flowMode === 'session'
+                        ? {
+                            backgroundColor: isLight
+                              ? 'rgba(22, 40, 33, 0.08)'
+                              : 'rgba(243, 173, 101, 0.14)',
+                            border: `1.5px solid ${backdrop.accentColor}`,
+                          }
+                        : {
+                            backgroundColor: subtleBg,
+                            border: `1px solid ${backdrop.lineColor}`,
+                          }
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[14.5px] font-semibold tracking-tight">
+                        Work Session
+                      </span>
+                      <Layers
+                        className="w-4 h-4 shrink-0"
+                        style={{
+                          color: flowMode === 'session' ? backdrop.accentColor : backdrop.mutedColor,
+                        }}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p
+                      className="mt-1.5 text-[12.5px] leading-snug"
+                      style={{ color: backdrop.mutedColor }}
+                    >
+                      2–6 blocks. Set one big goal first, then work block by block.
+                    </p>
+                  </button>
+                </div>
+
+                {/* Contextual Timing Row */}
+                {flowMode === 'sprint' ? (
+                  <div
+                    className="mt-5 pt-4 flex items-center justify-between gap-3"
+                    style={{ borderTop: `1px solid ${backdrop.lineColor}` }}
+                  >
+                    <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
+                      Sprint length
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {SPRINT_DURATIONS.map((mins) => {
+                        const active = session.cycleMins === mins;
+                        return (
+                          <button
+                            key={mins}
+                            type="button"
+                            onClick={() =>
+                              onSelectCadence({ totalCycles: 1, cycleMins: mins, breakMins: 5 })
+                            }
+                            className="h-8 px-3 rounded-[8px] font-mono-num text-xs font-medium transition-colors"
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: backdrop.accentColor,
+                                    color: backdrop.accentInk,
+                                  }
+                                : {
+                                    backgroundColor: subtleBg,
+                                    color: backdrop.textColor,
+                                    border: `1px solid ${backdrop.lineColor}`,
+                                  }
+                            }
+                          >
+                            {mins}m
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="mt-5 pt-4 space-y-3"
+                    style={{ borderTop: `1px solid ${backdrop.lineColor}` }}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
+                        How many blocks?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {SESSION_BLOCK_COUNTS.map((count) => {
+                          const active = session.totalCycles === count;
+                          return (
+                            <button
+                              key={count}
+                              type="button"
+                              onClick={() =>
+                                onSelectCadence({
+                                  totalCycles: count,
+                                  cycleMins: session.cycleMins,
+                                  breakMins: session.breakMins,
+                                })
+                              }
+                              className="h-8 w-8 rounded-[8px] font-mono-num text-xs font-semibold transition-colors"
+                              style={
+                                active
+                                  ? {
+                                      backgroundColor: backdrop.accentColor,
+                                      color: backdrop.accentInk,
+                                    }
+                                  : {
+                                      backgroundColor: subtleBg,
+                                      color: backdrop.textColor,
+                                      border: `1px solid ${backdrop.lineColor}`,
+                                    }
+                              }
+                            >
+                              {count}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
+                        Work / break
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {SESSION_RHYTHMS.map((r) => {
+                          const active =
+                            session.cycleMins === r.cycleMins &&
+                            session.breakMins === r.breakMins;
+                          return (
+                            <button
+                              key={r.label}
+                              type="button"
+                              onClick={() =>
+                                onSelectCadence({
+                                  totalCycles: session.totalCycles,
+                                  cycleMins: r.cycleMins,
+                                  breakMins: r.breakMins,
+                                })
+                              }
+                              className="h-8 px-2.5 rounded-[8px] font-mono-num text-[11.5px] font-medium transition-colors"
+                              style={
+                                active
+                                  ? {
+                                      backgroundColor: backdrop.accentColor,
+                                      color: backdrop.accentInk,
+                                    }
+                                  : {
+                                      backgroundColor: subtleBg,
+                                      color: backdrop.textColor,
+                                      border: `1px solid ${backdrop.lineColor}`,
+                                    }
+                              }
+                            >
+                              {r.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex items-center justify-between text-[11.5px] font-mono-num pt-1"
+                      style={{ color: backdrop.mutedColor }}
+                    >
+                      <span>
+                        {session.totalCycles} blocks · {formatDurationMins(timedMins)} total
+                      </span>
+                      <span>Ends {getSessionEndTimeLabel(session)}</span>
+                    </div>
+                  </div>
                 )}
 
                 <div className="mt-7 flex items-center justify-between gap-3">
@@ -357,62 +454,104 @@ export function WelcomeOnboarding({
                       color: backdrop.accentInk,
                     }}
                   >
-                    <span>Next</span>
+                    <span>
+                      {flowMode === 'sprint'
+                        ? 'Set Sprint Target'
+                        : `Plan ${session.totalCycles}-Block Session`}
+                    </span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             )}
 
-            {/* STEP 2: Distraction Guard + Live Soundscape */}
-            {step === 1 && (
+            {/* ==================== STEP 2 (SESSION ONLY): HIGH-LEVEL PLAN ==================== */}
+            {step === 'session-plan' && (
               <div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <h1 className="font-editorial text-[30px] sm:text-[34px] font-normal leading-[1.1]">
-                    Protect this block.
-                  </h1>
+                  <span
+                    className="font-mono-num text-[11px] font-medium tracking-[0.04em] uppercase"
+                    style={{ color: backdrop.accentColor }}
+                  >
+                    Big Picture · All {session.totalCycles} Blocks
+                  </span>
                   <span
                     className="font-mono-num text-[11px] shrink-0"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    2 / 2
+                    2 / 3
                   </span>
                 </div>
 
+                <h1 className="mt-1.5 font-editorial text-[28px] sm:text-[32px] font-normal leading-[1.12]">
+                  What's the main goal for these {session.totalCycles} blocks?
+                </h1>
                 <p
-                  className="mt-2 text-[13px] leading-relaxed"
+                  className="mt-1.5 text-[13px] leading-relaxed"
                   style={{ color: backdrop.mutedColor }}
                 >
-                  Spot distractions before they happen. Mid-block, press{' '}
-                  <kbd className="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-black/15">
-                    D
-                  </kbd>{' '}
-                  to park stray thoughts for your break.
+                  Zoom out first. Next, you'll pick the small target for Block 1.
                 </p>
 
-                {/* Likely distraction */}
                 <div
-                  className="mt-5 pb-4"
+                  className="mt-5 pb-3"
                   style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
                 >
                   <label
-                    htmlFor="welcome-hazard"
+                    htmlFor="onboard-session-goal"
                     className="block text-[11.5px] font-medium mb-1.5"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    What&apos;s most likely to pull you off track?{' '}
+                    Session goal
+                  </label>
+                  <input
+                    ref={sessionGoalRef}
+                    id="onboard-session-goal"
+                    type="text"
+                    value={sessionGoal}
+                    onChange={(e) => setSessionGoal(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                        e.preventDefault();
+                        sessionDoneRef.current?.focus();
+                      }
+                    }}
+                    placeholder="Finish the Q3 memo, rebuild auth, ship landing page…"
+                    className="w-full text-[17.5px] font-medium tracking-tight bg-transparent focus:outline-none placeholder:font-normal placeholder:opacity-40"
+                  />
+                </div>
+
+                <div
+                  className="mt-4 pb-3"
+                  style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+                >
+                  <label
+                    htmlFor="onboard-session-done"
+                    className="block text-[11.5px] font-medium mb-1.5"
+                    style={{ color: backdrop.mutedColor }}
+                  >
+                    How will you know it's done?{' '}
                     <span className="opacity-65">(optional)</span>
                   </label>
                   <input
-                    ref={hazardRef}
-                    id="welcome-hazard"
+                    ref={sessionDoneRef}
+                    id="onboard-session-done"
                     type="text"
-                    value={hazard}
-                    onChange={(e) => setHazard(e.target.value)}
-                    placeholder="Phone, Slack, email…"
-                    className="w-full text-[15px] bg-transparent focus:outline-none placeholder:opacity-45"
+                    value={sessionDone}
+                    onChange={(e) => setSessionDone(e.target.value)}
+                    placeholder="Draft edited and shared with the team…"
+                    className="w-full text-[14.5px] bg-transparent focus:outline-none placeholder:opacity-45"
                   />
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                </div>
+
+                <div className="mt-4">
+                  <div
+                    className="text-[11.5px] font-medium mb-2"
+                    style={{ color: backdrop.mutedColor }}
+                  >
+                    Most likely distraction <span className="opacity-65">(optional)</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
                     {COMMON_HAZARDS.map((item) => {
                       const active = hazard === item;
                       return (
@@ -442,10 +581,138 @@ export function WelcomeOnboarding({
                   </div>
                 </div>
 
-                {/* Live Soundscape Picker */}
-                <div className="mt-5">
+                <div className="mt-7 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={handleBack}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium opacity-75 hover:opacity-100 transition-opacity"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-2 h-10 px-5 rounded-[10px] text-[13.5px] font-semibold tracking-tight transition-transform active:scale-[0.99] whitespace-nowrap"
+                    style={{
+                      backgroundColor: backdrop.accentColor,
+                      color: backdrop.accentInk,
+                    }}
+                  >
+                    <span>Plan Block 1</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== FINAL STEP: SPRINT OR BLOCK 1 ==================== */}
+            {step === 'block-one' && (
+              <div>
+                {/* Pin the big-picture goal quietly at the top when zooming into Block 1 */}
+                {flowMode === 'session' && sessionGoal.trim() && (
                   <div
-                    className="flex items-center gap-1.5 text-[11.5px] font-medium mb-2.5"
+                    className="mb-4 px-3 py-2 rounded-[9px] flex items-center justify-between gap-2 text-xs"
+                    style={{
+                      backgroundColor: subtleBg,
+                      border: `1px solid ${backdrop.lineColor}`,
+                    }}
+                  >
+                    <span className="truncate">
+                      <span className="opacity-65 mr-1.5">Session goal:</span>
+                      <strong className="font-medium">{sessionGoal.trim()}</strong>
+                    </span>
+                    <span
+                      className="font-mono-num text-[10.5px] shrink-0"
+                      style={{ color: backdrop.mutedColor }}
+                    >
+                      {session.totalCycles} blocks
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-baseline justify-between gap-2">
+                  <span
+                    className="font-mono-num text-[11px] font-medium tracking-[0.04em] uppercase"
+                    style={{ color: backdrop.accentColor }}
+                  >
+                    {flowMode === 'sprint'
+                      ? `Quick Sprint · ${session.cycleMins} min`
+                      : `Block 1 of ${session.totalCycles} · ${session.cycleMins} min`}
+                  </span>
+                  <span
+                    className="font-mono-num text-[11px] shrink-0"
+                    style={{ color: backdrop.mutedColor }}
+                  >
+                    {currentStepNum} / {totalSteps}
+                  </span>
+                </div>
+
+                <h1 className="mt-1.5 font-editorial text-[28px] sm:text-[32px] font-normal leading-[1.12]">
+                  {flowMode === 'sprint'
+                    ? 'What gets done in this sprint?'
+                    : 'Now zoom in: Block 1.'}
+                </h1>
+
+                <div
+                  className="mt-5 pb-3"
+                  style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+                >
+                  <label
+                    htmlFor="onboard-block-target"
+                    className="block text-[11.5px] font-medium mb-1.5"
+                    style={{ color: backdrop.mutedColor }}
+                  >
+                    {flowMode === 'sprint' ? 'Target' : 'Target for Block 1'}
+                  </label>
+                  <input
+                    ref={blockTargetRef}
+                    id="onboard-block-target"
+                    type="text"
+                    value={blockTarget}
+                    onChange={(e) => setBlockTarget(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                        e.preventDefault();
+                        firstStepRef.current?.focus();
+                      }
+                    }}
+                    placeholder={
+                      flowMode === 'sprint'
+                        ? 'Draft the memo, fix auth bug, answer key emails…'
+                        : 'Outline the 3 sections, pull the metrics, write intro…'
+                    }
+                    className="w-full text-[17.5px] font-medium tracking-tight bg-transparent focus:outline-none placeholder:font-normal placeholder:opacity-40"
+                  />
+                </div>
+
+                <div
+                  className="mt-4 pb-3"
+                  style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+                >
+                  <label
+                    htmlFor="onboard-first-step"
+                    className="block text-[11.5px] font-medium mb-1.5"
+                    style={{ color: backdrop.mutedColor }}
+                  >
+                    First physical step{' '}
+                    <span className="opacity-65">(optional — makes starting easy)</span>
+                  </label>
+                  <input
+                    ref={firstStepRef}
+                    id="onboard-first-step"
+                    type="text"
+                    value={firstStep}
+                    onChange={(e) => setFirstStep(e.target.value)}
+                    placeholder="Open the doc and type three headings…"
+                    className="w-full text-[14.5px] bg-transparent focus:outline-none placeholder:opacity-45"
+                  />
+                </div>
+
+                {/* Live Soundscape Picker */}
+                <div className="mt-4">
+                  <div
+                    className="flex items-center gap-1.5 text-[11.5px] font-medium mb-2"
                     style={{ color: backdrop.mutedColor }}
                   >
                     <Volume2 className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
@@ -470,9 +737,7 @@ export function WelcomeOnboarding({
                                   border: `1px solid ${backdrop.accentColor}`,
                                 }
                               : {
-                                  backgroundColor: isLight
-                                    ? 'rgba(0,0,0,0.035)'
-                                    : 'rgba(255,255,255,0.04)',
+                                  backgroundColor: subtleBg,
                                   color: backdrop.textColor,
                                   border: `1px solid ${backdrop.lineColor}`,
                                 }
@@ -485,11 +750,10 @@ export function WelcomeOnboarding({
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div className="mt-8 flex items-center justify-between gap-3">
+                <div className="mt-7 flex items-center justify-between gap-3">
                   <button
                     type="button"
-                    onClick={() => setStep(0)}
+                    onClick={handleBack}
                     className="inline-flex items-center gap-1.5 text-xs font-medium opacity-75 hover:opacity-100 transition-opacity"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -499,7 +763,18 @@ export function WelcomeOnboarding({
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => onComplete({ goal, firstStep, hazard }, false)}
+                      onClick={() =>
+                        onComplete(
+                          {
+                            sessionGoal: flowMode === 'session' ? sessionGoal : '',
+                            sessionDone: flowMode === 'session' ? sessionDone : '',
+                            blockTarget,
+                            firstStep,
+                            hazard,
+                          },
+                          false
+                        )
+                      }
                       className="text-xs font-medium px-3 py-2 rounded-[8px] opacity-80 hover:opacity-100 transition-opacity whitespace-nowrap"
                       style={{ border: `1px solid ${backdrop.lineColor}` }}
                     >
@@ -514,7 +789,7 @@ export function WelcomeOnboarding({
                         color: backdrop.accentInk,
                       }}
                     >
-                      <span>Start Block 1</span>
+                      <span>{flowMode === 'sprint' ? 'Start Sprint' : 'Start Block 1'}</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
