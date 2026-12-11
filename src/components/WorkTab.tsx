@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import type { BackdropDefinition } from '../constants/backdrops';
 import type { Level3, WorkCycle, WorkSession } from '../types/cycles';
 import {
@@ -7,6 +7,7 @@ import {
   getCycleStartTimeLabel,
   getTimedSessionMinutes,
 } from '../utils/cyclesEngine';
+import { AccordionDisclosure, DrawCheckbox, SlidingTabsTrack } from './Transitions';
 
 interface WorkTabProps {
   session: WorkSession;
@@ -85,10 +86,13 @@ export function WorkTab({
             Quick Sprint
           </span>
         ) : (
-          <div
+          <SlidingTabsTrack
+            activeKey={`${session.selectedIdx}-${session.cycles.length}`}
             role="listbox"
-            aria-label="Session blocks"
-            className="flex items-center gap-1.5 flex-wrap"
+            ariaLabel="Session blocks"
+            className="gap-1.5 flex-wrap"
+            pillClassName="rounded-[8px]"
+            pillStyle={{ backgroundColor: backdrop.accentColor }}
           >
             {session.cycles.map((cy, idx) => {
               const isSelected = idx === session.selectedIdx;
@@ -121,14 +125,13 @@ export function WorkTab({
                   type="button"
                   role="option"
                   aria-selected={isSelected}
+                  data-tab-active={isSelected ? 'true' : 'false'}
                   onClick={() => onSelectCycle(idx)}
-                  className="h-8 min-w-[34px] px-2.5 rounded-[8px] text-xs font-mono-num inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap shrink-0"
+                  className="relative z-10 h-8 min-w-[34px] px-2.5 rounded-[8px] text-xs font-mono-num inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0"
                   style={
                     isSelected
                       ? {
-                          backgroundColor: backdrop.accentColor,
                           color: backdrop.accentInk,
-                          border: `1px solid ${backdrop.accentColor}`,
                           fontWeight: 600,
                         }
                       : {
@@ -147,7 +150,7 @@ export function WorkTab({
                 </button>
               );
             })}
-          </div>
+          </SlidingTabsTrack>
         )}
 
         <button
@@ -171,118 +174,122 @@ export function WorkTab({
         </button>
       </div>
 
-      {/* Expandable Mode & Timing Drawer */}
-      {showTiming && (
-        <div
-          className="py-3.5 space-y-3 text-xs animate-modal-snap"
-          style={{
-            borderBottom: `1px solid ${backdrop.lineColor}`,
-            color: backdrop.mutedColor,
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateSchedule({ totalCycles: 1, cycleMins: 30, breakMins: 5 })
-                }
-                className="px-2.5 py-1 rounded-[7px] font-medium transition-colors"
-                style={
-                  session.totalCycles === 1
-                    ? { backgroundColor: backdrop.accentColor, color: backdrop.accentInk }
-                    : { backgroundColor: subtleBg, color: backdrop.textColor }
-                }
-              >
-                Quick Sprint (1)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateSchedule({
-                    totalCycles: session.totalCycles >= 2 ? session.totalCycles : 4,
-                    cycleMins: 30,
-                    breakMins: 10,
-                  })
-                }
-                className="px-2.5 py-1 rounded-[7px] font-medium transition-colors"
-                style={
-                  session.totalCycles > 1
-                    ? { backgroundColor: backdrop.accentColor, color: backdrop.accentInk }
-                    : { backgroundColor: subtleBg, color: backdrop.textColor }
-                }
-              >
-                Work Session (2–6)
-              </button>
-            </div>
-            <span className="font-mono-num text-[11px]">
-              {formatDurationMins(timedTotalMins)} total
-            </span>
-          </div>
+      {/* Expandable Mode & Timing Drawer (21-accordion grid-row glide) */}
+      <div className="t-acc" data-open={showTiming ? 'true' : 'false'}>
+        <div className="t-acc-panel">
+          <div className="t-acc-panel-inner">
+            <div
+              className="py-3.5 space-y-3 text-xs"
+              style={{
+                borderBottom: `1px solid ${backdrop.lineColor}`,
+                color: backdrop.mutedColor,
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSchedule({ totalCycles: 1, cycleMins: 30, breakMins: 5 })
+                    }
+                    className="px-2.5 py-1 rounded-[7px] font-medium transition-colors"
+                    style={
+                      session.totalCycles === 1
+                        ? { backgroundColor: backdrop.accentColor, color: backdrop.accentInk }
+                        : { backgroundColor: subtleBg, color: backdrop.textColor }
+                    }
+                  >
+                    Quick Sprint (1)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSchedule({
+                        totalCycles: session.totalCycles >= 2 ? session.totalCycles : 4,
+                        cycleMins: 30,
+                        breakMins: 10,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-[7px] font-medium transition-colors"
+                    style={
+                      session.totalCycles > 1
+                        ? { backgroundColor: backdrop.accentColor, color: backdrop.accentInk }
+                        : { backgroundColor: subtleBg, color: backdrop.textColor }
+                    }
+                  >
+                    Work Session (2–6)
+                  </button>
+                </div>
+                <span className="font-mono-num text-[11px]">
+                  {formatDurationMins(timedTotalMins)} total
+                </span>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-1.5">
-              <span>Blocks</span>
-              <select
-                value={session.totalCycles}
-                onChange={(e) => onUpdateSchedule({ totalCycles: Number(e.target.value) })}
-                className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
-                style={{
-                  backgroundColor: subtleBg,
-                  border: `1px solid ${backdrop.lineColor}`,
-                  color: backdrop.textColor,
-                }}
-              >
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n} style={{ color: '#111318' }}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <span>Focus</span>
-              <select
-                value={session.cycleMins}
-                onChange={(e) => onUpdateSchedule({ cycleMins: Number(e.target.value) })}
-                className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
-                style={{
-                  backgroundColor: subtleBg,
-                  border: `1px solid ${backdrop.lineColor}`,
-                  color: backdrop.textColor,
-                }}
-              >
-                {[15, 20, 25, 30, 35, 40, 45, 50, 60].map((m) => (
-                  <option key={m} value={m} style={{ color: '#111318' }}>
-                    {m}m
-                  </option>
-                ))}
-              </select>
-            </label>
-            {session.totalCycles > 1 && (
-              <label className="inline-flex items-center gap-1.5">
-                <span>Break</span>
-                <select
-                  value={session.breakMins}
-                  onChange={(e) => onUpdateSchedule({ breakMins: Number(e.target.value) })}
-                  className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
-                  style={{
-                    backgroundColor: subtleBg,
-                    border: `1px solid ${backdrop.lineColor}`,
-                    color: backdrop.textColor,
-                  }}
-                >
-                  {[5, 8, 10, 15].map((m) => (
-                    <option key={m} value={m} style={{ color: '#111318' }}>
-                      {m}m
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Blocks</span>
+                  <select
+                    value={session.totalCycles}
+                    onChange={(e) => onUpdateSchedule({ totalCycles: Number(e.target.value) })}
+                    className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
+                    style={{
+                      backgroundColor: subtleBg,
+                      border: `1px solid ${backdrop.lineColor}`,
+                      color: backdrop.textColor,
+                    }}
+                  >
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <option key={n} value={n} style={{ color: '#111318' }}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Focus</span>
+                  <select
+                    value={session.cycleMins}
+                    onChange={(e) => onUpdateSchedule({ cycleMins: Number(e.target.value) })}
+                    className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
+                    style={{
+                      backgroundColor: subtleBg,
+                      border: `1px solid ${backdrop.lineColor}`,
+                      color: backdrop.textColor,
+                    }}
+                  >
+                    {[15, 20, 25, 30, 35, 40, 45, 50, 60].map((m) => (
+                      <option key={m} value={m} style={{ color: '#111318' }}>
+                        {m}m
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {session.totalCycles > 1 && (
+                  <label className="inline-flex items-center gap-1.5">
+                    <span>Break</span>
+                    <select
+                      value={session.breakMins}
+                      onChange={(e) => onUpdateSchedule({ breakMins: Number(e.target.value) })}
+                      className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
+                      style={{
+                        backgroundColor: subtleBg,
+                        border: `1px solid ${backdrop.lineColor}`,
+                        color: backdrop.textColor,
+                      }}
+                    >
+                      {[5, 8, 10, 15].map((m) => (
+                        <option key={m} value={m} style={{ color: '#111318' }}>
+                          {m}m
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Quiet High-Level Session Plan Context Strip (Multi-Block Sessions only) */}
       {session.totalCycles > 1 && (
@@ -423,146 +430,136 @@ export function WorkTab({
           />
         </div>
 
-        {/* Progressive Disclosure: Energy, Morale & Likely Distraction */}
-        <div className="pt-3.5">
-          <button
-            type="button"
-            onClick={() => setShowCheckIn((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium opacity-80 hover:opacity-100 transition-opacity"
-            style={{ color: backdrop.mutedColor }}
+        {/* Progressive Disclosure: Energy, Morale & Likely Distraction (21-accordion) */}
+        <AccordionDisclosure
+          open={showCheckIn}
+          onToggle={() => setShowCheckIn((v) => !v)}
+          summaryColor={backdrop.mutedColor}
+          className="pt-3.5"
+          summary={
+            checkInSummaryParts.length > 0
+              ? checkInSummaryParts.join(' · ')
+              : 'Energy, morale & likely distraction (optional)'
+          }
+        >
+          <div
+            className="pt-3 pb-4 space-y-3.5"
+            style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
           >
-            {showCheckIn ? (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>
-              {checkInSummaryParts.length > 0
-                ? checkInSummaryParts.join(' · ')
-                : 'Energy, morale & likely distraction (optional)'}
-            </span>
-          </button>
-
-          {showCheckIn && (
-            <div
-              className="mt-3 pb-4 space-y-3.5 animate-modal-snap"
-              style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-[11.5px] font-medium" style={{ color: backdrop.mutedColor }}>
-                    Energy
-                  </span>
-                  <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="Energy level">
-                    {LEVELS.map((lvl) => {
-                      const selected = activeCycle.energy === lvl;
-                      return (
-                        <button
-                          key={lvl}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => onUpdateCycle({ energy: lvl })}
-                          className="px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium transition-colors"
-                          style={
-                            selected
-                              ? {
-                                  backgroundColor: isLight
-                                    ? 'rgba(22, 40, 33, 0.12)'
-                                    : 'rgba(243, 173, 101, 0.22)',
-                                  color: isLight ? backdrop.textColor : backdrop.accentColor,
-                                }
-                              : {
-                                  color: backdrop.mutedColor,
-                                  opacity: 0.75,
-                                }
-                          }
-                        >
-                          {lvl === 'Medium' ? 'Med' : lvl}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <span className="text-[11.5px] font-medium" style={{ color: backdrop.mutedColor }}>
-                    Morale
-                  </span>
-                  <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="Morale level">
-                    {LEVELS.map((lvl) => {
-                      const selected = activeCycle.morale === lvl;
-                      return (
-                        <button
-                          key={lvl}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => onUpdateCycle({ morale: lvl })}
-                          className="px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium transition-colors"
-                          style={
-                            selected
-                              ? {
-                                  backgroundColor: isLight
-                                    ? 'rgba(22, 40, 33, 0.12)'
-                                    : 'rgba(243, 173, 101, 0.22)',
-                                  color: isLight ? backdrop.textColor : backdrop.accentColor,
-                                }
-                              : {
-                                  color: backdrop.mutedColor,
-                                  opacity: 0.75,
-                                }
-                          }
-                        >
-                          {lvl === 'Medium' ? 'Med' : lvl}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <input
-                  ref={hazardRef}
-                  id="cycle-hazard"
-                  type="text"
-                  value={activeCycle.hazard}
-                  onChange={(e) => onUpdateCycle({ hazard: e.target.value })}
-                  placeholder="Most likely distraction (Phone, Slack, email…)"
-                  className="w-full text-[13.5px] bg-transparent focus:outline-none placeholder:opacity-45"
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {learnedHazards.map((item) => {
-                    const active = activeCycle.hazard === item;
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11.5px] font-medium" style={{ color: backdrop.mutedColor }}>
+                  Energy
+                </span>
+                <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="Energy level">
+                  {LEVELS.map((lvl) => {
+                    const selected = activeCycle.energy === lvl;
                     return (
                       <button
-                        key={item}
+                        key={lvl}
                         type="button"
-                        onClick={() => onUpdateCycle({ hazard: active ? '' : item })}
-                        className="px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium transition-colors whitespace-nowrap"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => onUpdateCycle({ energy: lvl })}
+                        className="px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium transition-colors"
                         style={
-                          active
+                          selected
                             ? {
-                                backgroundColor: backdrop.accentColor,
-                                color: backdrop.accentInk,
-                                border: `1px solid ${backdrop.accentColor}`,
+                                backgroundColor: isLight
+                                  ? 'rgba(22, 40, 33, 0.12)'
+                                  : 'rgba(243, 173, 101, 0.22)',
+                                color: isLight ? backdrop.textColor : backdrop.accentColor,
                               }
                             : {
                                 color: backdrop.mutedColor,
-                                border: `1px solid ${backdrop.lineColor}`,
+                                opacity: 0.75,
                               }
                         }
                       >
-                        {item}
+                        {lvl === 'Medium' ? 'Med' : lvl}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11.5px] font-medium" style={{ color: backdrop.mutedColor }}>
+                  Morale
+                </span>
+                <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="Morale level">
+                  {LEVELS.map((lvl) => {
+                    const selected = activeCycle.morale === lvl;
+                    return (
+                      <button
+                        key={lvl}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => onUpdateCycle({ morale: lvl })}
+                        className="px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium transition-colors"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: isLight
+                                  ? 'rgba(22, 40, 33, 0.12)'
+                                  : 'rgba(243, 173, 101, 0.22)',
+                                color: isLight ? backdrop.textColor : backdrop.accentColor,
+                              }
+                            : {
+                                color: backdrop.mutedColor,
+                                opacity: 0.75,
+                              }
+                        }
+                      >
+                        {lvl === 'Medium' ? 'Med' : lvl}
                       </button>
                     );
                   })}
                 </div>
               </div>
             </div>
-          )}
-        </div>
+
+            <div>
+              <input
+                ref={hazardRef}
+                id="cycle-hazard"
+                type="text"
+                value={activeCycle.hazard}
+                onChange={(e) => onUpdateCycle({ hazard: e.target.value })}
+                placeholder="Most likely distraction (Phone, Slack, email…)"
+                className="w-full text-[13.5px] bg-transparent focus:outline-none placeholder:opacity-45"
+              />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {learnedHazards.map((item) => {
+                  const active = activeCycle.hazard === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => onUpdateCycle({ hazard: active ? '' : item })}
+                      className="px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium transition-colors whitespace-nowrap"
+                      style={
+                        active
+                          ? {
+                              backgroundColor: backdrop.accentColor,
+                              color: backdrop.accentInk,
+                              border: `1px solid ${backdrop.accentColor}`,
+                            }
+                          : {
+                              color: backdrop.mutedColor,
+                              border: `1px solid ${backdrop.lineColor}`,
+                            }
+                      }
+                    >
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </AccordionDisclosure>
 
         {/* Single Clean Action Row */}
         <div className="mt-7 flex items-center justify-between gap-3">
@@ -608,19 +605,23 @@ export function WorkTab({
                 {session.parked.filter((p) => !p.resolved).length} open
               </span>
             </div>
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               {session.parked.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
                     onClick={() => onToggleParkedResolved(item.id)}
-                    className={`w-full text-left flex items-center gap-2 py-1 text-[13px] transition-opacity ${
-                      item.resolved ? 'line-through opacity-45' : 'opacity-90 hover:opacity-100'
+                    className={`w-full text-left flex items-center gap-2.5 py-1 text-[13px] transition-opacity ${
+                      item.resolved ? 'line-through opacity-50' : 'opacity-90 hover:opacity-100'
                     }`}
                   >
-                    <span className="font-mono-num text-xs" style={{ color: backdrop.accentColor }}>
-                      {item.resolved ? '✓' : '·'}
-                    </span>
+                    <DrawCheckbox
+                      checked={item.resolved}
+                      accentColor={backdrop.accentColor}
+                      accentInk={backdrop.accentInk}
+                      borderColor={backdrop.lineColor}
+                      size={15}
+                    />
                     <span className="truncate">{item.text}</span>
                   </button>
                 </li>

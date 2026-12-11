@@ -6,6 +6,7 @@ import {
   type BackdropDefinition,
 } from '../constants/backdrops';
 import type { CustomBackdrop, ScrimStrength } from '../types/cycles';
+import { useAnimatedPresence } from './Transitions';
 
 interface BackgroundModalProps {
   open: boolean;
@@ -38,8 +39,9 @@ export function BackgroundModal({
 }: BackgroundModalProps) {
   const [tab, setTab] = useState<CategoryTab>('photo');
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const { mounted, stateClass } = useAnimatedPresence(open, '--modal-close-dur', 150);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const isLight = activeBackdrop.isLight;
   const photos = CURATED_BACKDROPS.filter((b) => b.category === 'photo');
@@ -94,10 +96,10 @@ export function BackgroundModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+      className={`t-modal-backdrop ${stateClass} fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4`}
     >
       <div
-        className="w-full max-w-[540px] max-h-[82vh] flex flex-col rounded-[16px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden animate-modal-snap"
+        className={`t-modal ${stateClass} w-full max-w-[540px] max-h-[82vh] flex flex-col rounded-[16px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden`}
         style={{
           backgroundColor: activeBackdrop.panelBgElevated,
           border: `1px solid ${activeBackdrop.lineColor}`,

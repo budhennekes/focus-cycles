@@ -13,6 +13,7 @@ import {
 import type { BackdropDefinition } from '../constants/backdrops';
 import type { MiniLayout, SoundPreset, WorkSession } from '../types/cycles';
 import { formatSignedMMSS } from '../utils/cyclesEngine';
+import { IconSwap, SubtleNumber } from './Transitions';
 
 interface MiniViewProps {
   session: WorkSession;
@@ -155,11 +156,11 @@ export function MiniView({
               title="Sound on/off"
               className={`p-1 rounded ${subtleBtn}`}
             >
-              {sound === 'off' ? (
-                <VolumeX className="w-3.5 h-3.5 opacity-65" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" style={{ color: backdrop.accentColor }} />
-              )}
+              <IconSwap
+                showB={sound !== 'off'}
+                iconA={<VolumeX className="w-3.5 h-3.5 opacity-65" />}
+                iconB={<Volume2 className="w-3.5 h-3.5" style={{ color: backdrop.accentColor }} />}
+              />
             </button>
             <button
               type="button"
@@ -199,9 +200,9 @@ export function MiniView({
           <div className="my-auto">
             <div
               className="text-[40px] font-extralight leading-none tracking-[-0.04em] tabular-nums"
-              style={{ color: isOvertime ? '#f3ad65' : backdrop.textColor }}
+              style={{ color: isTimeUp ? alertAccent : backdrop.textColor }}
             >
-              {clock}
+              <SubtleNumber value={clock} direction={isOvertime ? 1 : -1} />
             </div>
             <p className="mt-1.5 text-[13px] font-medium truncate">
               {activeCycle.target || session.prepare.accomplish || 'Focus Cycle'}
@@ -330,7 +331,7 @@ export function MiniView({
               className="text-[24px] font-extralight tracking-[-0.03em] tabular-nums shrink-0"
               style={{ color: isTimeUp ? alertAccent : backdrop.textColor }}
             >
-              {clock}
+              <SubtleNumber value={clock} direction={isOvertime ? 1 : -1} />
             </span>
 
             <div className="min-w-0">
@@ -406,11 +407,11 @@ export function MiniView({
             title="Sound on/off"
             className={`h-7 w-7 rounded inline-flex items-center justify-center ${subtleBtn}`}
           >
-            {sound === 'off' ? (
-              <VolumeX className="w-3.5 h-3.5 opacity-65" />
-            ) : (
-              <Volume2 className="w-3.5 h-3.5" style={{ color: backdrop.accentColor }} />
-            )}
+            <IconSwap
+              showB={sound !== 'off'}
+              iconA={<VolumeX className="w-3.5 h-3.5 opacity-65" />}
+              iconB={<Volume2 className="w-3.5 h-3.5" style={{ color: backdrop.accentColor }} />}
+            />
           </button>
 
           {session.mode === 'sprint' && (

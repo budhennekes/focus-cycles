@@ -5,6 +5,7 @@ import {
   formatSignedMMSS,
   getSessionEndTimeLabel,
 } from '../utils/cyclesEngine';
+import { SubtleNumber } from './Transitions';
 
 interface StudioRailProps {
   session: WorkSession;
@@ -127,7 +128,7 @@ export function StudioRail({
             textShadow: isLight ? 'none' : '0 4px 28px rgba(0,0,0,0.34)',
           }}
         >
-          {clockDisplay}
+          <SubtleNumber value={clockDisplay} direction={signedRemainingMs < 0 ? 1 : -1} />
         </div>
 
         <p

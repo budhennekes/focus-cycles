@@ -11,6 +11,7 @@ import type { BackdropDefinition } from '../constants/backdrops';
 import type { SoundPreset, TabId } from '../types/cycles';
 import { getSoundLabel } from '../utils/focusAudio';
 import { AppLogo } from './AppLogo';
+import { IconSwap, SlidingTabsTrack, TextSwap } from './Transitions';
 
 interface TopBarProps {
   backdrop: BackdropDefinition;
@@ -89,44 +90,42 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Clean Segment Tabs */}
-      <nav
-        aria-label="Workspace sections"
-        className="flex items-center gap-0.5 sm:gap-1 min-w-0 app-no-drag"
-      >
-        {TABS.map((t) => {
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => onSelectTab(t.id)}
-              className="relative px-2 sm:px-3 py-1.5 rounded-[7px] text-[12px] sm:text-[12.5px] font-medium transition-colors whitespace-nowrap"
-              style={
-                active
-                  ? {
-                      color: isLight ? backdrop.textColor : '#f4f3ee',
-                      backgroundColor: isLight
-                        ? 'rgba(22, 40, 33, 0.08)'
-                        : 'rgba(244, 243, 238, 0.11)',
-                    }
-                  : {
-                      color: backdrop.mutedColor,
-                    }
-              }
-            >
-              <span>{t.label}</span>
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-2 right-2 sm:left-2.5 sm:right-2.5 -bottom-[10px] h-[2px] rounded-full"
-                  style={{ backgroundColor: backdrop.accentColor }}
-                />
-              )}
-            </button>
-          );
-        })}
+      {/* Center: Sliding Pill Segment Tabs (16-tabs-sliding) */}
+      <nav aria-label="Workspace sections" className="min-w-0 app-no-drag">
+        <SlidingTabsTrack
+          activeKey={activeTab}
+          className="gap-0.5 sm:gap-1"
+          pillClassName="rounded-[7px]"
+          pillStyle={{
+            backgroundColor: isLight
+              ? 'rgba(22, 40, 33, 0.09)'
+              : 'rgba(244, 243, 238, 0.12)',
+            boxShadow: `inset 0 -2px 0 ${backdrop.accentColor}`,
+          }}
+        >
+          {TABS.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-tab-active={active ? 'true' : 'false'}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => onSelectTab(t.id)}
+                className="relative z-10 px-2.5 sm:px-3 py-1.5 rounded-[7px] text-[12px] sm:text-[12.5px] font-medium transition-colors whitespace-nowrap"
+                style={{
+                  color: active
+                    ? isLight
+                      ? backdrop.textColor
+                      : '#f4f3ee'
+                    : backdrop.mutedColor,
+                }}
+              >
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </SlidingTabsTrack>
       </nav>
 
       {/* Right: Quiet Utilities */}
@@ -138,16 +137,12 @@ export function TopBar({
           aria-label={`Focus sound: ${getSoundLabel(sound)}`}
           className={`hidden sm:inline-flex h-8 px-2.5 rounded-[7px] text-xs font-medium items-center gap-1.5 transition-colors whitespace-nowrap ${utilBtnClass}`}
         >
-          {sound === 'off' ? (
-            <VolumeX className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
-          ) : (
-            <Volume2
-              className="w-3.5 h-3.5"
-              style={{ color: backdrop.accentColor }}
-              aria-hidden="true"
-            />
-          )}
-          <span className="hidden md:inline">{getSoundLabel(sound)}</span>
+          <IconSwap
+            showB={sound !== 'off'}
+            iconA={<VolumeX className="w-3.5 h-3.5 opacity-70" />}
+            iconB={<Volume2 className="w-3.5 h-3.5" style={{ color: backdrop.accentColor }} />}
+          />
+          <TextSwap text={getSoundLabel(sound)} className="hidden md:inline" />
         </button>
 
         <button

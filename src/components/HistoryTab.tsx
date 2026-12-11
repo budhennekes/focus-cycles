@@ -8,6 +8,8 @@ import {
   getCreditedSessionMinutes,
   sessionHasMeaningfulData,
 } from '../utils/cyclesEngine';
+import { focusAudio } from '../utils/focusAudio';
+import { TextSwap } from './Transitions';
 
 interface HistoryTabProps {
   currentSession: WorkSession;
@@ -32,6 +34,18 @@ export function HistoryTab({
 }: HistoryTabProps) {
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [bellCount, setBellCount] = useState(0);
+  const [bellRipples, setBellRipples] = useState<number[]>([]);
+
+  function handleRingBell() {
+    focusAudio.bellTap(bellCount);
+    const id = Date.now() + Math.random();
+    setBellCount((c) => c + 1);
+    setBellRipples((prev) => [...prev.slice(-3), id]);
+    window.setTimeout(() => {
+      setBellRipples((prev) => prev.filter((r) => r !== id));
+    }, 1200);
+  }
 
   const allSessions = useMemo(
     () => [currentSession, ...history].filter(sessionHasMeaningfulData),
@@ -424,12 +438,56 @@ export function HistoryTab({
             })}
           </div>
         ) : (
-          <div className="py-10 text-center">
-            <p className="text-[14px] font-medium">
-              {query ? 'No matching sessions.' : 'No sessions yet.'}
+          <div className="py-12 text-center flex flex-col items-center">
+            {!query && (
+              <button
+                type="button"
+                onClick={handleRingBell}
+                aria-label="Ring the focus bell"
+                title="Ring the bell"
+                className="relative w-12 h-12 mb-4 rounded-full flex items-center justify-center group focus:outline-none focus-visible:ring-2"
+                style={{ color: backdrop.accentColor }}
+              >
+                {bellRipples.map((rid) => (
+                  <span
+                    key={rid}
+                    aria-hidden="true"
+                    className="w-bell-ripple pointer-events-none absolute inset-0 rounded-full"
+                    style={{ border: `1px solid ${backdrop.accentColor}` }}
+                  />
+                ))}
+                <span
+                  aria-hidden="true"
+                  className="w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+                  style={{
+                    border: `1px solid ${backdrop.lineColor}`,
+                    backgroundColor: isLight
+                      ? 'rgba(22, 40, 33, 0.04)'
+                      : 'rgba(243, 173, 101, 0.06)',
+                  }}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full transition-opacity duration-200 opacity-75 group-hover:opacity-100"
+                    style={{ backgroundColor: backdrop.accentColor }}
+                  />
+                </span>
+              </button>
+            )}
+            <p className="text-[14.5px] font-medium">
+              {query ? `Nothing matches "${query.trim()}".` : 'Nothing in the log yet.'}
             </p>
-            <p className="mt-1 text-xs" style={{ color: backdrop.mutedColor }}>
-              Finished cycles and debrief notes appear here.
+            <p className="mt-1.5 text-xs min-h-[18px]" style={{ color: backdrop.mutedColor }}>
+              {query ? (
+                'Try a looser word, or clear the search.'
+              ) : (
+                <TextSwap
+                  text={
+                    bellCount >= 3
+                      ? "Okay, that's enough warm-up. Go start a block."
+                      : 'Finish one block and this page starts keeping score.'
+                  }
+                />
+              )}
             </p>
           </div>
         )}

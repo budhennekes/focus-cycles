@@ -3,6 +3,7 @@ import { Bell, Check, Volume2 } from 'lucide-react';
 import type { BackdropDefinition } from '../constants/backdrops';
 import type { SoundPreset } from '../types/cycles';
 import { SOUND_PRESETS } from '../utils/focusAudio';
+import { BounceToggle, useAnimatedPresence } from './Transitions';
 
 interface SoundPopoverProps {
   open: boolean;
@@ -30,6 +31,7 @@ export function SoundPopover({
   onClose,
 }: SoundPopoverProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const { mounted, stateClass } = useAnimatedPresence(open, '--dropdown-close-dur', 150);
 
   useEffect(() => {
     if (!open) return;
@@ -49,7 +51,7 @@ export function SoundPopover({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const isLight = backdrop.isLight;
 
@@ -58,7 +60,8 @@ export function SoundPopover({
       ref={ref}
       role="dialog"
       aria-label="Focus sound"
-      className="fixed top-[56px] right-4 sm:right-6 z-50 w-[256px] rounded-[13px] backdrop-blur-2xl shadow-[0_24px_64px_rgba(0,0,0,0.42)] overflow-hidden animate-modal-snap"
+      data-origin="top-right"
+      className={`t-dropdown ${stateClass} fixed top-[56px] right-4 sm:right-6 z-50 w-[256px] rounded-[13px] backdrop-blur-2xl shadow-[0_24px_64px_rgba(0,0,0,0.42)] overflow-hidden`}
       style={{
         backgroundColor: backdrop.panelBgElevated,
         border: `1px solid ${backdrop.lineColor}`,
@@ -153,26 +156,15 @@ export function SoundPopover({
           >
             Test
           </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={chime}
-            onClick={onToggleChime}
-            className="w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center"
-            style={{
-              backgroundColor: chime
-                ? backdrop.accentColor
-                : isLight
-                ? 'rgba(0,0,0,0.12)'
-                : 'rgba(255,255,255,0.14)',
-              justifyContent: chime ? 'flex-end' : 'flex-start',
-            }}
-          >
-            <span
-              className="w-3.5 h-3.5 rounded-full shadow"
-              style={{ backgroundColor: chime ? backdrop.accentInk : backdrop.mutedColor }}
-            />
-          </button>
+          <BounceToggle
+            checked={chime}
+            onToggle={onToggleChime}
+            ariaLabel="Toggle completion chime"
+            activeColor={backdrop.accentColor}
+            inactiveColor={isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.16)'}
+            thumbActiveColor={backdrop.accentInk}
+            thumbInactiveColor={isLight ? '#ffffff' : '#dce4e8'}
+          />
         </div>
       </div>
     </div>

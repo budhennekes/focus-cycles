@@ -67,6 +67,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ghosted, setGhosted] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const lastToastRef = useRef<string>('');
+  if (toast) lastToastRef.current = toast;
   const [deletedHistoryBackup, setDeletedHistoryBackup] = useState<WorkSession[] | null>(null);
 
   const targetInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -516,9 +518,16 @@ export default function App() {
     showToast('+2m');
   }, [updateSession, showToast]);
 
+  const parkToastIdxRef = useRef(0);
   const handleParkThought = useCallback(
     (text: string) => {
-      focusAudio.tick();
+      const parkToasts = [
+        'Parked for the break. Back to it.',
+        'Safe until the bell.',
+        'Tucked away. Keep going.',
+        'Waiting for you at the break.',
+      ];
+      focusAudio.parkTap();
       updateSession((s) => ({
         ...s,
         parked: [
@@ -531,7 +540,9 @@ export default function App() {
           },
         ],
       }));
-      showToast('Parked');
+      const msg = parkToasts[parkToastIdxRef.current % parkToasts.length];
+      parkToastIdxRef.current += 1;
+      showToast(msg);
     },
     [updateSession, showToast]
   );
@@ -602,14 +613,16 @@ export default function App() {
   }, []);
 
   const handleCompleteSession = useCallback(() => {
-    focusAudio.chime(db.appearance.chime);
+    const isSweep =
+      session.cycles.length > 0 && session.cycles.every((c) => c.completed === 'yes');
+    focusAudio.chime(db.appearance.chime, isSweep ? 'sweep' : 'sprint');
     updateSession((s) => ({
       ...s,
       mode: 'complete',
       justRest: false,
       timer: { ...s.timer, running: false, endAt: null },
     }));
-  }, [db.appearance.chime, updateSession]);
+  }, [db.appearance.chime, session.cycles, updateSession]);
 
   const handleArchiveAndReset = useCallback(
     (goHistory: boolean) => {
@@ -1435,21 +1448,19 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
       />
 
-      {/* Quiet Toast */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full text-xs font-medium backdrop-blur-xl shadow-lg animate-modal-snap pointer-events-none"
-          style={{
-            backgroundColor: backdrop.panelBgElevated,
-            border: `1px solid ${backdrop.lineColor}`,
-            color: backdrop.textColor,
-          }}
-        >
-          {toast}
-        </div>
-      )}
+      {/* Quiet Toast (22-toast open / close with cross-blur asymmetry) */}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`t-toast ${toast ? 'is-open' : ''} fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full text-xs font-medium backdrop-blur-xl shadow-lg`}
+        style={{
+          backgroundColor: backdrop.panelBgElevated,
+          border: `1px solid ${backdrop.lineColor}`,
+          color: backdrop.textColor,
+        }}
+      >
+        {toast ?? lastToastRef.current}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BackdropDefinition } from '../constants/backdrops';
+import { useAnimatedPresence } from './Transitions';
 
 export interface CommandItem {
   id: string;
@@ -34,7 +35,8 @@ export function CommandPalette({ open, commands, backdrop, onClose }: CommandPal
     return commands.filter((c) => c.label.toLowerCase().includes(q));
   }, [commands, query]);
 
-  if (!open) return null;
+  const { mounted, stateClass } = useAnimatedPresence(open, '--modal-close-dur', 150);
+  if (!mounted) return null;
 
   const safeIdx = Math.min(activeIdx, Math.max(0, filtered.length - 1));
   const isLight = backdrop.isLight;
@@ -47,10 +49,10 @@ export function CommandPalette({ open, commands, backdrop, onClose }: CommandPal
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-start justify-center pt-[14vh] px-4"
+      className={`t-modal-backdrop ${stateClass} fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-start justify-center pt-[14vh] px-4`}
     >
       <div
-        className="w-full max-w-[490px] rounded-[14px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden animate-modal-snap"
+        className={`t-modal ${stateClass} w-full max-w-[490px] rounded-[14px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden`}
         style={{
           backgroundColor: backdrop.panelBgElevated,
           border: `1px solid ${backdrop.lineColor}`,

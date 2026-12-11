@@ -10,6 +10,7 @@ import {
 } from '../utils/cyclesEngine';
 import { SOUND_PRESETS } from '../utils/focusAudio';
 import { AppLogo } from './AppLogo';
+import { ResizeContainer, SlidingTabsTrack } from './Transitions';
 
 export interface OnboardingAnswers {
   sessionGoal: string;
@@ -57,6 +58,7 @@ export function WelcomeOnboarding({
     session.totalCycles === 1 ? 'sprint' : 'session'
   );
   const [step, setStep] = useState<StepId>('choose');
+  const [pageDir, setPageDir] = useState<1 | -1>(1);
 
   const [sessionGoal, setSessionGoal] = useState(() => session.prepare.accomplish || '');
   const [sessionDone, setSessionDone] = useState(() => session.prepare.complete || '');
@@ -103,10 +105,12 @@ export function WelcomeOnboarding({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (step === 'choose') {
+      setPageDir(1);
       setStep(flowMode === 'sprint' ? 'block-one' : 'session-plan');
       return;
     }
     if (step === 'session-plan') {
+      setPageDir(1);
       setStep('block-one');
       return;
     }
@@ -123,6 +127,7 @@ export function WelcomeOnboarding({
   }
 
   function handleBack() {
+    setPageDir(-1);
     if (step === 'block-one') {
       setStep(flowMode === 'session' ? 'session-plan' : 'choose');
     } else if (step === 'session-plan') {
@@ -194,7 +199,12 @@ export function WelcomeOnboarding({
             />
           </div>
 
-          <div className="p-6 sm:p-8">
+          <ResizeContainer>
+            <div
+              key={step}
+              className="p-6 sm:p-8 t-page-enter"
+              style={{ ['--t-page-dir' as string]: String(pageDir) }}
+            >
             {/* ==================== STEP 1: SPRINT VS SESSION ==================== */}
             {step === 'choose' && (
               <div>
@@ -309,35 +319,32 @@ export function WelcomeOnboarding({
                     <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
                       Sprint length
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <SlidingTabsTrack
+                      activeKey={session.cycleMins}
+                      className="gap-1 p-0.5 rounded-[10px]"
+                      pillClassName="rounded-[8px]"
+                      pillStyle={{ backgroundColor: backdrop.accentColor }}
+                    >
                       {SPRINT_DURATIONS.map((mins) => {
                         const active = session.cycleMins === mins;
                         return (
                           <button
                             key={mins}
                             type="button"
+                            data-tab-active={active ? 'true' : 'false'}
                             onClick={() =>
                               onSelectCadence({ totalCycles: 1, cycleMins: mins, breakMins: 5 })
                             }
-                            className="h-8 px-3 rounded-[8px] font-mono-num text-xs font-medium transition-colors"
-                            style={
-                              active
-                                ? {
-                                    backgroundColor: backdrop.accentColor,
-                                    color: backdrop.accentInk,
-                                  }
-                                : {
-                                    backgroundColor: subtleBg,
-                                    color: backdrop.textColor,
-                                    border: `1px solid ${backdrop.lineColor}`,
-                                  }
-                            }
+                            className="relative z-10 h-8 px-3 rounded-[8px] font-mono-num text-xs font-medium transition-colors"
+                            style={{
+                              color: active ? backdrop.accentInk : backdrop.textColor,
+                            }}
                           >
                             {mins}m
                           </button>
                         );
                       })}
-                    </div>
+                    </SlidingTabsTrack>
                   </div>
                 ) : (
                   <div
@@ -348,13 +355,19 @@ export function WelcomeOnboarding({
                       <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
                         How many blocks?
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <SlidingTabsTrack
+                        activeKey={session.totalCycles}
+                        className="gap-1 p-0.5 rounded-[10px]"
+                        pillClassName="rounded-[8px]"
+                        pillStyle={{ backgroundColor: backdrop.accentColor }}
+                      >
                         {SESSION_BLOCK_COUNTS.map((count) => {
                           const active = session.totalCycles === count;
                           return (
                             <button
                               key={count}
                               type="button"
+                              data-tab-active={active ? 'true' : 'false'}
                               onClick={() =>
                                 onSelectCadence({
                                   totalCycles: count,
@@ -362,32 +375,28 @@ export function WelcomeOnboarding({
                                   breakMins: session.breakMins,
                                 })
                               }
-                              className="h-8 w-8 rounded-[8px] font-mono-num text-xs font-semibold transition-colors"
-                              style={
-                                active
-                                  ? {
-                                      backgroundColor: backdrop.accentColor,
-                                      color: backdrop.accentInk,
-                                    }
-                                  : {
-                                      backgroundColor: subtleBg,
-                                      color: backdrop.textColor,
-                                      border: `1px solid ${backdrop.lineColor}`,
-                                    }
-                              }
+                              className="relative z-10 h-8 w-8 rounded-[8px] font-mono-num text-xs font-semibold transition-colors"
+                              style={{
+                                color: active ? backdrop.accentInk : backdrop.textColor,
+                              }}
                             >
                               {count}
                             </button>
                           );
                         })}
-                      </div>
+                      </SlidingTabsTrack>
                     </div>
 
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
                         Work / break
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <SlidingTabsTrack
+                        activeKey={`${session.cycleMins}-${session.breakMins}`}
+                        className="gap-1 p-0.5 rounded-[10px]"
+                        pillClassName="rounded-[8px]"
+                        pillStyle={{ backgroundColor: backdrop.accentColor }}
+                      >
                         {SESSION_RHYTHMS.map((r) => {
                           const active =
                             session.cycleMins === r.cycleMins &&
@@ -396,6 +405,7 @@ export function WelcomeOnboarding({
                             <button
                               key={r.label}
                               type="button"
+                              data-tab-active={active ? 'true' : 'false'}
                               onClick={() =>
                                 onSelectCadence({
                                   totalCycles: session.totalCycles,
@@ -403,25 +413,16 @@ export function WelcomeOnboarding({
                                   breakMins: r.breakMins,
                                 })
                               }
-                              className="h-8 px-2.5 rounded-[8px] font-mono-num text-[11.5px] font-medium transition-colors"
-                              style={
-                                active
-                                  ? {
-                                      backgroundColor: backdrop.accentColor,
-                                      color: backdrop.accentInk,
-                                    }
-                                  : {
-                                      backgroundColor: subtleBg,
-                                      color: backdrop.textColor,
-                                      border: `1px solid ${backdrop.lineColor}`,
-                                    }
-                              }
+                              className="relative z-10 h-8 px-2.5 rounded-[8px] font-mono-num text-[11.5px] font-medium transition-colors"
+                              style={{
+                                color: active ? backdrop.accentInk : backdrop.textColor,
+                              }}
                             >
                               {r.label}
                             </button>
                           );
                         })}
-                      </div>
+                      </SlidingTabsTrack>
                     </div>
 
                     <div
@@ -796,7 +797,8 @@ export function WelcomeOnboarding({
                 </div>
               </div>
             )}
-          </div>
+            </div>
+          </ResizeContainer>
         </form>
       </div>
     </div>

@@ -237,6 +237,61 @@ class FocusAudioEngine {
     }
   }
 
+  public parkTap(): void {
+    try {
+      const c = this.ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const notes = [
+        { freq: 392.0, offset: 0, dur: 0.055, amp: 0.032 }, // G4 soft wood tap
+        { freq: 523.25, offset: 0.048, dur: 0.085, amp: 0.026 }, // C5 tucked settle
+      ];
+      notes.forEach(({ freq, offset, dur, amp }) => {
+        const start = now + offset;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, start);
+        o.frequency.exponentialRampToValueAtTime(freq * 0.96, start + dur);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(amp, start + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        o.connect(g).connect(c.destination);
+        o.start(start);
+        o.stop(start + dur + 0.02);
+      });
+    } catch {
+      // Ignore autoplay blocks
+    }
+  }
+
+  public bellTap(step = 0): void {
+    try {
+      const c = this.ensureCtx();
+      if (!c) return;
+      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5
+      const freq = pentatonic[((step % pentatonic.length) + pentatonic.length) % pentatonic.length];
+      const now = c.currentTime;
+      const master = Math.max(0.28, Math.min(0.65, this.volume * 0.65));
+      [1, 2.01].forEach((mult, idx) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * mult, now);
+        const peak = master * (idx === 0 ? 0.16 : 0.04);
+        const dur = idx === 0 ? 2.1 : 1.05;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain).connect(c.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.05);
+      });
+    } catch {
+      // Ignore autoplay blocks
+    }
+  }
+
   private duckAmbient(c: AudioContext, holdSeconds = 3.0): void {
     const master = this.activeMasterGain;
     if (!master) return;
@@ -254,19 +309,22 @@ class FocusAudioEngine {
     }
   }
 
-  public chime(enabled: boolean, variant: 'sprint' | 'break' | 'reminder' = 'sprint'): void {
+  public chime(
+    enabled: boolean,
+    variant: 'sprint' | 'break' | 'reminder' | 'sweep' = 'sprint'
+  ): void {
     if (!enabled) return;
     const c = this.ensureCtx();
     if (!c) return;
 
     // Briefly duck any running ambient bed so the completion bell cuts through immediately
-    this.duckAmbient(c, variant === 'reminder' ? 2.0 : 3.2);
+    this.duckAmbient(c, variant === 'reminder' ? 2.0 : variant === 'sweep' ? 3.8 : 3.2);
 
     // Play clear resonant Web Audio bell cadence immediately (works even when window is minimized)
     this.synthChime(c, variant);
 
-    // Layer the acoustic CC0 chime recording on full sprint completion for extra warmth & presence
-    if (variant === 'sprint') {
+    // Layer the acoustic CC0 chime recording on full sprint/sweep completion for extra warmth & presence
+    if (variant === 'sprint' || variant === 'sweep') {
       const playAcoustic = (buf: AudioBuffer) => {
         try {
           const src = c.createBufferSource();
@@ -296,7 +354,10 @@ class FocusAudioEngine {
     }
   }
 
-  private synthChime(c: AudioContext, variant: 'sprint' | 'break' | 'reminder' = 'sprint'): void {
+  private synthChime(
+    c: AudioContext,
+    variant: 'sprint' | 'break' | 'reminder' | 'sweep' = 'sprint'
+  ): void {
     try {
       const now = c.currentTime;
       const masterGain = Math.max(0.55, Math.min(1.0, this.volume + 0.25));
@@ -312,6 +373,13 @@ class FocusAudioEngine {
           ? [
               { freq: 659.25, offset: 0, dur: 1.4, amp: 0.16 }, // E5
               { freq: 523.25, offset: 0.28, dur: 1.8, amp: 0.14 }, // C5
+            ]
+          : variant === 'sweep'
+          ? [
+              { freq: 523.25, offset: 0, dur: 2.6, amp: 0.22 }, // C5
+              { freq: 659.25, offset: 0.19, dur: 2.7, amp: 0.2 }, // E5
+              { freq: 783.99, offset: 0.38, dur: 3.0, amp: 0.22 }, // G5
+              { freq: 1174.66, offset: 0.58, dur: 3.4, amp: 0.15 }, // D6 warm add9 shimmer
             ]
           : [
               { freq: 523.25, offset: 0, dur: 2.2, amp: 0.24 }, // C5

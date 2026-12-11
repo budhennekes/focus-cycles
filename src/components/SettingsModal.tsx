@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import type { BackdropDefinition } from '../constants/backdrops';
 import type { AppearancePrefs } from '../types/cycles';
 import { SOUND_PRESETS } from '../utils/focusAudio';
+import { BounceToggle, SlidingTabsTrack, useAnimatedPresence } from './Transitions';
 
 interface SettingsModalProps {
   open: boolean;
@@ -24,10 +25,13 @@ export function SettingsModal({
   onReplayOnboarding,
   onClose,
 }: SettingsModalProps) {
-  if (!open) return null;
+  const { mounted, stateClass } = useAnimatedPresence(open, '--modal-close-dur', 150);
+  if (!mounted) return null;
 
   const isLight = backdrop.isLight;
-  const pillBg = isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.07)';
+  const pillBg = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)';
+  const toggleOff = isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.16)';
+  const thumbOff = isLight ? '#ffffff' : '#dce4e8';
 
   return (
     <div
@@ -37,10 +41,10 @@ export function SettingsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+      className={`t-modal-backdrop ${stateClass} fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4`}
     >
       <div
-        className="w-full max-w-[480px] rounded-[16px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden animate-modal-snap"
+        className={`t-modal ${stateClass} w-full max-w-[480px] rounded-[16px] backdrop-blur-2xl shadow-[0_28px_80px_rgba(0,0,0,0.45)] overflow-hidden`}
         style={{
           backgroundColor: backdrop.panelBgElevated,
           border: `1px solid ${backdrop.lineColor}`,
@@ -74,28 +78,29 @@ export function SettingsModal({
                 Hermes split rail or centered immersive view
               </div>
             </div>
-            <div className="inline-flex rounded-[8px] p-0.5 gap-0.5" style={{ backgroundColor: pillBg }}>
-              {(['split', 'immersive'] as const).map((layout) => {
-                const active = appearance.focusLayout === layout;
-                return (
-                  <button
-                    key={layout}
-                    type="button"
-                    onClick={() => onUpdateAppearance({ focusLayout: layout })}
-                    className="px-2.5 py-1 rounded-[6px] text-xs font-medium capitalize"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: backdrop.accentColor,
-                            color: backdrop.accentInk,
-                          }
-                        : { color: backdrop.mutedColor }
-                    }
-                  >
-                    {layout}
-                  </button>
-                );
-              })}
+            <div className="inline-flex rounded-[8px] p-0.5" style={{ backgroundColor: pillBg }}>
+              <SlidingTabsTrack
+                activeKey={appearance.focusLayout}
+                className="gap-0.5"
+                pillClassName="rounded-[6px]"
+                pillStyle={{ backgroundColor: backdrop.accentColor }}
+              >
+                {(['split', 'immersive'] as const).map((layout) => {
+                  const active = appearance.focusLayout === layout;
+                  return (
+                    <button
+                      key={layout}
+                      type="button"
+                      data-tab-active={active ? 'true' : 'false'}
+                      onClick={() => onUpdateAppearance({ focusLayout: layout })}
+                      className="relative z-10 px-2.5 py-1 rounded-[6px] text-xs font-medium capitalize transition-colors"
+                      style={{ color: active ? backdrop.accentInk : backdrop.mutedColor }}
+                    >
+                      {layout}
+                    </button>
+                  );
+                })}
+              </SlidingTabsTrack>
             </div>
           </div>
 
@@ -110,26 +115,15 @@ export function SettingsModal({
                 Float a compact timer bar when you minimize the window
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={appearance.miniOnMinimize}
-              onClick={() => onUpdateAppearance({ miniOnMinimize: !appearance.miniOnMinimize })}
-              className="w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0"
-              style={{
-                backgroundColor: appearance.miniOnMinimize ? backdrop.accentColor : pillBg,
-                justifyContent: appearance.miniOnMinimize ? 'flex-end' : 'flex-start',
-              }}
-            >
-              <span
-                className="w-5 h-5 rounded-full shadow"
-                style={{
-                  backgroundColor: appearance.miniOnMinimize
-                    ? backdrop.accentInk
-                    : backdrop.mutedColor,
-                }}
-              />
-            </button>
+            <BounceToggle
+              checked={appearance.miniOnMinimize}
+              onToggle={() => onUpdateAppearance({ miniOnMinimize: !appearance.miniOnMinimize })}
+              ariaLabel="Mini Bar when minimized"
+              activeColor={backdrop.accentColor}
+              inactiveColor={toggleOff}
+              thumbActiveColor={backdrop.accentInk}
+              thumbInactiveColor={thumbOff}
+            />
           </div>
 
           {/* Mini mode layout */}
@@ -143,28 +137,29 @@ export function SettingsModal({
                 Horizontal bar or corner card (⌘M)
               </div>
             </div>
-            <div className="inline-flex rounded-[8px] p-0.5 gap-0.5" style={{ backgroundColor: pillBg }}>
-              {(['bar', 'card'] as const).map((layout) => {
-                const active = appearance.miniLayout === layout;
-                return (
-                  <button
-                    key={layout}
-                    type="button"
-                    onClick={() => onUpdateAppearance({ miniLayout: layout })}
-                    className="px-2.5 py-1 rounded-[6px] text-xs font-medium capitalize"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: backdrop.accentColor,
-                            color: backdrop.accentInk,
-                          }
-                        : { color: backdrop.mutedColor }
-                    }
-                  >
-                    {layout}
-                  </button>
-                );
-              })}
+            <div className="inline-flex rounded-[8px] p-0.5" style={{ backgroundColor: pillBg }}>
+              <SlidingTabsTrack
+                activeKey={appearance.miniLayout}
+                className="gap-0.5"
+                pillClassName="rounded-[6px]"
+                pillStyle={{ backgroundColor: backdrop.accentColor }}
+              >
+                {(['bar', 'card'] as const).map((layout) => {
+                  const active = appearance.miniLayout === layout;
+                  return (
+                    <button
+                      key={layout}
+                      type="button"
+                      data-tab-active={active ? 'true' : 'false'}
+                      onClick={() => onUpdateAppearance({ miniLayout: layout })}
+                      className="relative z-10 px-2.5 py-1 rounded-[6px] text-xs font-medium capitalize transition-colors"
+                      style={{ color: active ? backdrop.accentInk : backdrop.mutedColor }}
+                    >
+                      {layout}
+                    </button>
+                  );
+                })}
+              </SlidingTabsTrack>
             </div>
           </div>
 
@@ -213,24 +208,15 @@ export function SettingsModal({
                 Soft harmonic tone when a block reaches 00:00
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={appearance.chime}
-              onClick={() => onUpdateAppearance({ chime: !appearance.chime })}
-              className="w-10 h-6 rounded-full p-0.5 transition-colors flex items-center"
-              style={{
-                backgroundColor: appearance.chime ? backdrop.accentColor : pillBg,
-                justifyContent: appearance.chime ? 'flex-end' : 'flex-start',
-              }}
-            >
-              <span
-                className="w-5 h-5 rounded-full shadow"
-                style={{
-                  backgroundColor: appearance.chime ? backdrop.accentInk : backdrop.mutedColor,
-                }}
-              />
-            </button>
+            <BounceToggle
+              checked={appearance.chime}
+              onToggle={() => onUpdateAppearance({ chime: !appearance.chime })}
+              ariaLabel="Completion chime"
+              activeColor={backdrop.accentColor}
+              inactiveColor={toggleOff}
+              thumbActiveColor={backdrop.accentInk}
+              thumbInactiveColor={thumbOff}
+            />
           </div>
 
           {/* Always on Top */}
@@ -244,26 +230,15 @@ export function SettingsModal({
                 Keep the window floating above other apps (⌘⇧T)
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={appearance.alwaysOnTop}
-              onClick={onToggleAlwaysOnTop}
-              className="w-10 h-6 rounded-full p-0.5 transition-colors flex items-center"
-              style={{
-                backgroundColor: appearance.alwaysOnTop ? backdrop.accentColor : pillBg,
-                justifyContent: appearance.alwaysOnTop ? 'flex-end' : 'flex-start',
-              }}
-            >
-              <span
-                className="w-5 h-5 rounded-full shadow"
-                style={{
-                  backgroundColor: appearance.alwaysOnTop
-                    ? backdrop.accentInk
-                    : backdrop.mutedColor,
-                }}
-              />
-            </button>
+            <BounceToggle
+              checked={appearance.alwaysOnTop}
+              onToggle={onToggleAlwaysOnTop}
+              ariaLabel="Always on top"
+              activeColor={backdrop.accentColor}
+              inactiveColor={toggleOff}
+              thumbActiveColor={backdrop.accentInk}
+              thumbInactiveColor={thumbOff}
+            />
           </div>
 
           {/* Reduced motion */}
@@ -277,26 +252,15 @@ export function SettingsModal({
                 Disable ambient photo drift and animations
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={appearance.reducedMotion}
-              onClick={() => onUpdateAppearance({ reducedMotion: !appearance.reducedMotion })}
-              className="w-10 h-6 rounded-full p-0.5 transition-colors flex items-center"
-              style={{
-                backgroundColor: appearance.reducedMotion ? backdrop.accentColor : pillBg,
-                justifyContent: appearance.reducedMotion ? 'flex-end' : 'flex-start',
-              }}
-            >
-              <span
-                className="w-5 h-5 rounded-full shadow"
-                style={{
-                  backgroundColor: appearance.reducedMotion
-                    ? backdrop.accentInk
-                    : backdrop.mutedColor,
-                }}
-              />
-            </button>
+            <BounceToggle
+              checked={appearance.reducedMotion}
+              onToggle={() => onUpdateAppearance({ reducedMotion: !appearance.reducedMotion })}
+              ariaLabel="Reduce motion"
+              activeColor={backdrop.accentColor}
+              inactiveColor={toggleOff}
+              thumbActiveColor={backdrop.accentInk}
+              thumbInactiveColor={thumbOff}
+            />
           </div>
 
           {/* Replay intro + Data path */}

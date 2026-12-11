@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
-  Check,
   Columns2,
   Image as ImageIcon,
   Maximize2,
@@ -26,6 +25,13 @@ import {
 } from '../utils/cyclesEngine';
 import { getSoundLabel } from '../utils/focusAudio';
 import { AppLogo } from './AppLogo';
+import {
+  DrawCheckbox,
+  IconSwap,
+  SubtleNumber,
+  SuccessCheckIcon,
+  TextSwap,
+} from './Transitions';
 
 interface FocusStageProps {
   session: WorkSession;
@@ -54,6 +60,13 @@ interface FocusStageProps {
   onArchiveAndReset: (goHistory: boolean) => void;
 }
 
+const BREATH_CUES = [
+  '4s in, 4s hold, 6s out. Drop your shoulders.',
+  '4s in, 4s hold, 6s out. Unclench your jaw.',
+  '4s in, 4s hold, 6s out. Look past the screen.',
+  '4s in, 4s hold, 6s out. Let your hands rest.',
+];
+
 export function FocusStage({
   session,
   backdrop,
@@ -81,11 +94,21 @@ export function FocusStage({
   onArchiveAndReset,
 }: FocusStageProps) {
   const [breathSecond, setBreathSecond] = useState(0);
+  const [breathCycle, setBreathCycle] = useState(0);
+  const [yesPulseTick, setYesPulseTick] = useState(0);
 
   useEffect(() => {
-    if (session.mode !== 'review' || !session.justRest) return;
+    if (session.mode !== 'review' || !session.justRest) {
+      setBreathSecond(0);
+      setBreathCycle(0);
+      return;
+    }
     const id = window.setInterval(() => {
-      setBreathSecond((prev) => (prev + 1) % 14);
+      setBreathSecond((prev) => {
+        const next = (prev + 1) % 14;
+        if (next === 0) setBreathCycle((c) => c + 1);
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(id);
   }, [session.mode, session.justRest]);
@@ -136,6 +159,21 @@ export function FocusStage({
 
   const breathPhase =
     breathSecond < 4 ? 'Inhale slowly' : breathSecond < 8 ? 'Hold gently' : 'Exhale completely';
+  const breathCue = BREATH_CUES[breathCycle % BREATH_CUES.length];
+
+  const overtimeSec = isOvertime ? Math.floor(Math.abs(signedRemainingMs) / 1000) : 0;
+  const overtimeSplitMsg =
+    overtimeSec >= 180
+      ? 'Still here. Good stopping point right about now.'
+      : overtimeSec >= 60
+      ? 'Wrap the sentence. Take your break.'
+      : `Block ${activeCycle.num} complete · press Space to review`;
+  const overtimeImmersiveMsg =
+    overtimeSec >= 180
+      ? 'Still here. Good stopping point right about now.'
+      : overtimeSec >= 60
+      ? 'Wrap the sentence. Take your break.'
+      : `Block ${activeCycle.num} complete`;
 
   const endTimeText = isOvertime
     ? 'Overtime · press Space for break'
@@ -147,7 +185,41 @@ export function FocusStage({
     : 'Paused';
 
   const shippedHits = session.cycles.filter((x) => x.completed === 'yes').length;
+  const scoredCount = session.cycles.filter((x) => Boolean(x.completed)).length;
   const creditedMins = getCreditedSessionMinutes(session);
+  const isCleanSweep =
+    session.cycles.length > 0 && shippedHits === session.cycles.length;
+
+  const completeSummary = (() => {
+    if (isCleanSweep && session.cycles.length === 1) {
+      return {
+        headline: 'Done and dusted.',
+        note: 'You sat down for one thing and finished it.',
+      };
+    }
+    if (isCleanSweep) {
+      return {
+        headline: 'Clean sweep.',
+        note: "Every block landed. Close the laptop while you're ahead.",
+      };
+    }
+    if (scoredCount === 0) {
+      return {
+        headline: 'Session complete.',
+        note: 'Time well spent. Ready when you are.',
+      };
+    }
+    if (shippedHits / session.cycles.length >= 0.5) {
+      return {
+        headline: 'Good work.',
+        note: 'Most of what you sat down for is done now.',
+      };
+    }
+    return {
+      headline: 'You stayed in the chair.',
+      note: "Hard sessions count too. Check the log when you're fresh.",
+    };
+  })();
 
   return (
     <div
@@ -237,20 +309,16 @@ export function FocusStage({
           <button
             type="button"
             onClick={onCycleSound}
-            title="Cycle soundscape (M)"
+            title="Soundscape (M)"
             className="h-8 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 backdrop-blur-md transition-opacity opacity-90 hover:opacity-100 whitespace-nowrap"
             style={glassBtnStyle}
           >
-            {sound === 'off' ? (
-              <VolumeX className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
-            ) : (
-              <Volume2
-                className="w-3.5 h-3.5"
-                style={{ color: backdrop.accentColor }}
-                aria-hidden="true"
-              />
-            )}
-            <span className="hidden sm:inline">{getSoundLabel(sound)}</span>
+            <IconSwap
+              showB={sound !== 'off'}
+              iconA={<VolumeX className="w-3.5 h-3.5 opacity-75" />}
+              iconB={<Volume2 className="w-3.5 h-3.5" style={{ color: backdrop.accentColor }} />}
+            />
+            <TextSwap text={getSoundLabel(sound)} className="hidden sm:inline" />
           </button>
 
           <button
@@ -281,7 +349,7 @@ export function FocusStage({
                     Time&apos;s up
                   </span>
                   <span className="text-[13.5px] font-medium" style={{ color: alertAccent }}>
-                    Block {activeCycle.num} complete · press Space to review
+                    <TextSwap text={overtimeSplitMsg} />
                   </span>
                 </div>
               ) : (
@@ -301,14 +369,17 @@ export function FocusStage({
               )}
 
               <div
-                data-testid="sprint-clock"
                 className="text-[88px] sm:text-[116px] xl:text-[128px] font-extralight leading-[0.98] tracking-[-0.04em] tabular-nums my-2"
                 style={{
                   color: isOvertime ? alertAccent : backdrop.textColor,
                   textShadow: isLight ? 'none' : '0 4px 30px rgba(0,0,0,0.32)',
                 }}
               >
-                {formatSignedMMSS(signedRemainingMs)}
+                <SubtleNumber
+                  testId="sprint-clock"
+                  value={formatSignedMMSS(signedRemainingMs)}
+                  direction={isOvertime ? 1 : -1}
+                />
               </div>
 
               {/* 2px Amber Hairline Progress Bar */}
@@ -329,7 +400,7 @@ export function FocusStage({
                 className="text-[13.5px] mb-6 tabular-nums"
                 style={{ color: backdrop.mutedColor }}
               >
-                {endTimeText}
+                <TextSwap text={endTimeText} />
               </p>
 
               <h1
@@ -377,10 +448,21 @@ export function FocusStage({
                   type="button"
                   onClick={onOpenPark}
                   title="Park a stray thought (D)"
-                  className="h-10 px-3.5 rounded-[8px] text-[13px] font-medium backdrop-blur-md transition-opacity opacity-85 hover:opacity-100 whitespace-nowrap"
+                  className="relative h-10 px-3.5 rounded-[8px] text-[13px] font-medium backdrop-blur-md transition-opacity opacity-85 hover:opacity-100 whitespace-nowrap"
                   style={glassBtnStyle}
                 >
-                  Park{parkedOpenCount > 0 ? ` · ${parkedOpenCount}` : ''}
+                  <span>Park</span>
+                  <span className="t-badge" data-open={parkedOpenCount > 0 ? 'true' : 'false'}>
+                    <span
+                      className="t-badge-dot min-w-[18px] h-[18px] px-1 rounded-full font-mono-num text-[10px] font-bold shadow-sm"
+                      style={{
+                        backgroundColor: backdrop.accentColor,
+                        color: backdrop.accentInk,
+                      }}
+                    >
+                      {parkedOpenCount}
+                    </span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -438,19 +520,14 @@ export function FocusStage({
                   aria-pressed={activeCycle.firstStepDone}
                   className="w-full text-left flex items-start gap-2.5 group"
                 >
-                  <span
-                    className="mt-0.5 w-4 h-4 rounded-[4px] flex items-center justify-center shrink-0 transition-colors"
-                    style={{
-                      border: `1.5px solid ${
-                        activeCycle.firstStepDone ? backdrop.accentColor : backdrop.mutedColor
-                      }`,
-                      backgroundColor: activeCycle.firstStepDone
-                        ? backdrop.accentColor
-                        : 'transparent',
-                      color: backdrop.accentInk,
-                    }}
-                  >
-                    {activeCycle.firstStepDone && <Check className="w-3 h-3 stroke-[3]" />}
+                  <span className="mt-0.5">
+                    <DrawCheckbox
+                      checked={activeCycle.firstStepDone}
+                      accentColor={backdrop.accentColor}
+                      accentInk={backdrop.accentInk}
+                      borderColor={backdrop.mutedColor}
+                      size={16}
+                    />
                   </span>
                   <span
                     className={`text-[15.5px] leading-snug transition-opacity ${
@@ -573,20 +650,23 @@ export function FocusStage({
                   Time&apos;s up
                 </span>
                 <span className="text-[13px] font-medium" style={{ color: alertAccent }}>
-                  Block {activeCycle.num} complete
+                  <TextSwap text={overtimeImmersiveMsg} />
                 </span>
               </div>
             )}
 
             <div
-              data-testid="sprint-clock"
               className="text-[90px] sm:text-[124px] font-extralight leading-[0.94] tracking-[-0.045em] tabular-nums mb-6"
               style={{
                 color: isOvertime ? alertAccent : backdrop.textColor,
                 textShadow: isLight ? 'none' : '0 4px 32px rgba(0,0,0,0.32)',
               }}
             >
-              {formatSignedMMSS(signedRemainingMs)}
+              <SubtleNumber
+                testId="sprint-clock"
+                value={formatSignedMMSS(signedRemainingMs)}
+                direction={isOvertime ? 1 : -1}
+              />
             </div>
 
             <div
@@ -606,7 +686,7 @@ export function FocusStage({
               className="text-xs min-h-[18px] mb-7 tabular-nums"
               style={{ color: backdrop.mutedColor }}
             >
-              {endTimeText}
+              <TextSwap text={endTimeText} />
             </p>
 
             <div
@@ -633,10 +713,21 @@ export function FocusStage({
               <button
                 type="button"
                 onClick={onOpenPark}
-                className="h-9 px-3.5 rounded-full text-[13px] font-medium backdrop-blur-md whitespace-nowrap"
+                className="relative h-9 px-3.5 rounded-full text-[13px] font-medium backdrop-blur-md whitespace-nowrap"
                 style={glassBtnStyle}
               >
-                Park{parkedOpenCount > 0 ? ` · ${parkedOpenCount}` : ''}
+                <span>Park</span>
+                <span className="t-badge" data-open={parkedOpenCount > 0 ? 'true' : 'false'}>
+                  <span
+                    className="t-badge-dot min-w-[18px] h-[18px] px-1 rounded-full font-mono-num text-[10px] font-bold shadow-sm"
+                    style={{
+                      backgroundColor: backdrop.accentColor,
+                      color: backdrop.accentInk,
+                    }}
+                  >
+                    {parkedOpenCount}
+                  </span>
+                </span>
               </button>
               <button
                 type="button"
@@ -661,9 +752,18 @@ export function FocusStage({
             >
               Breathing Rest · Cycle {activeCycle.num}
             </div>
-            <h2 className="font-editorial text-3xl font-normal mb-8">{breathPhase}</h2>
+            <h2 className="font-editorial text-3xl font-normal mb-8">
+              <TextSwap text={breathPhase} />
+            </h2>
 
             <div className="relative w-44 h-44 flex items-center justify-center mb-6">
+              <div
+                aria-hidden="true"
+                className="w-breath-aura absolute -inset-2 rounded-full pointer-events-none"
+                style={{
+                  border: `1px solid ${backdrop.accentColor}`,
+                }}
+              />
               <div
                 aria-hidden="true"
                 className="breathe-orb absolute inset-2 rounded-full backdrop-blur-md"
@@ -674,16 +774,17 @@ export function FocusStage({
                   border: `1.5px solid ${backdrop.accentColor}`,
                 }}
               />
-              <span
-                data-testid="rest-clock"
-                className="relative text-4xl font-light tabular-nums tracking-tight"
-              >
-                {formatSignedMMSS(Math.max(0, signedRemainingMs))}
+              <span className="relative text-4xl font-light tabular-nums tracking-tight">
+                <SubtleNumber
+                  testId="rest-clock"
+                  value={formatSignedMMSS(Math.max(0, signedRemainingMs))}
+                  direction={-1}
+                />
               </span>
             </div>
 
-            <p className="text-xs opacity-80 mb-8" style={{ color: backdrop.mutedColor }}>
-              4s inhale · 4s hold · 6s exhale — let your eyes soften
+            <p className="text-xs opacity-80 mb-8 min-h-[18px]" style={{ color: backdrop.mutedColor }}>
+              <TextSwap text={breathCue} />
             </p>
 
             <div className="flex items-center justify-center gap-2.5">
@@ -782,7 +883,10 @@ export function FocusStage({
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => onUpdateCycle({ completed: opt.val })}
+                        onClick={() => {
+                          onUpdateCycle({ completed: opt.val });
+                          if (opt.val === 'yes') setYesPulseTick((t) => t + 1);
+                        }}
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[7px] text-xs font-medium transition-all"
                         style={
                           selected
@@ -802,6 +906,16 @@ export function FocusStage({
                       </button>
                     );
                   })}
+                  {activeCycle.completed === 'yes' && (
+                    <span className="ml-1 inline-flex items-center">
+                      <SuccessCheckIcon
+                        active={true}
+                        size={22}
+                        color={isLight ? '#15803d' : '#4ade80'}
+                        triggerKey={yesPulseTick}
+                      />
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -824,13 +938,17 @@ export function FocusStage({
                           type="button"
                           onClick={() => onToggleParkedResolved(item.id)}
                           aria-pressed={item.resolved}
-                          className={`text-left text-xs flex items-start gap-1.5 ${
-                            item.resolved ? 'line-through opacity-45' : 'opacity-90 hover:opacity-100'
+                          className={`text-left text-xs flex items-center gap-2 py-0.5 ${
+                            item.resolved ? 'line-through opacity-50' : 'opacity-90 hover:opacity-100'
                           }`}
                         >
-                          <span style={{ color: backdrop.accentColor }}>
-                            {item.resolved ? '✓' : '○'}
-                          </span>
+                          <DrawCheckbox
+                            checked={item.resolved}
+                            accentColor={backdrop.accentColor}
+                            accentInk={backdrop.accentInk}
+                            borderColor={backdrop.lineColor}
+                            size={14}
+                          />
                           <span>{item.text}</span>
                         </button>
                       </li>
@@ -944,16 +1062,87 @@ export function FocusStage({
       {session.mode === 'complete' && (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-6 pb-16">
           <div className="w-full max-w-[540px] flex flex-col items-center">
+            <div className="relative mb-5 flex items-center justify-center">
+              {isCleanSweep && (
+                <span
+                  aria-hidden="true"
+                  className="w-halo-burst pointer-events-none absolute w-28 h-28 rounded-full"
+                  style={{
+                    background: `radial-gradient(circle, ${backdrop.accentColor}44 0%, transparent 70%)`,
+                  }}
+                />
+              )}
+              <SuccessCheckIcon active={true} size={56} color={backdrop.accentColor} />
+            </div>
             <h2
-              className="font-editorial text-5xl sm:text-[58px] font-normal leading-tight mb-3"
+              className="font-editorial text-5xl sm:text-[58px] font-normal leading-tight mb-2.5"
               style={{
                 textShadow: isLight ? 'none' : '0 2px 24px rgba(0,0,0,0.34)',
               }}
             >
-              Session complete.
+              {completeSummary.headline}
             </h2>
             <p
-              className="text-[15px] opacity-90 mb-8 tabular-nums"
+              className="text-[15px] opacity-90 mb-5 max-w-[460px]"
+              style={{ color: backdrop.mutedColor, textWrap: 'balance' }}
+            >
+              {completeSummary.note}
+            </p>
+
+            {/* Staggered mechanical timecard stamp strip */}
+            <div
+              className="flex flex-wrap items-center justify-center gap-1.5 mb-4"
+              aria-label={`${shippedHits} of ${session.cycles.length} blocks hit`}
+            >
+              {session.cycles.map((c, idx) => {
+                const stampColor =
+                  c.completed === 'yes'
+                    ? isLight
+                      ? '#15803d'
+                      : '#4ade80'
+                    : c.completed === 'half'
+                    ? isLight
+                      ? '#b45309'
+                      : '#f3ad65'
+                    : c.completed === 'no'
+                    ? isLight
+                      ? '#b91c1c'
+                      : '#f87171'
+                    : backdrop.mutedColor;
+                const glyph =
+                  c.completed === 'yes'
+                    ? '✓'
+                    : c.completed === 'half'
+                    ? '◐'
+                    : c.completed === 'no'
+                    ? '×'
+                    : '·';
+                return (
+                  <span
+                    key={c.id}
+                    className="w-stamp-pill inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono-num backdrop-blur-md"
+                    style={
+                      {
+                        '--w-delay': `${120 + idx * 55}ms`,
+                        backgroundColor: isLight
+                          ? 'rgba(22, 40, 33, 0.06)'
+                          : 'rgba(13, 27, 36, 0.56)',
+                        border: `1px solid ${
+                          c.completed === 'yes' ? `${stampColor}55` : backdrop.lineColor
+                        }`,
+                        color: stampColor,
+                      } as CSSProperties
+                    }
+                  >
+                    <span aria-hidden="true">{glyph}</span>
+                    <span>B{c.num}</span>
+                  </span>
+                );
+              })}
+            </div>
+
+            <p
+              className="text-[12.5px] font-mono-num opacity-75 mb-8 tabular-nums"
               style={{ color: backdrop.mutedColor }}
             >
               {shippedHits} of {session.cycles.length} hit · {formatDurationMins(creditedMins)}{' '}

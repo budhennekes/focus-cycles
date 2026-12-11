@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { BackdropDefinition } from '../constants/backdrops';
 import type { ClarityLevel, PrepareData, WorkSession } from '../types/cycles';
 import {
@@ -7,6 +6,7 @@ import {
   getSessionEndTimeLabel,
   getTimedSessionMinutes,
 } from '../utils/cyclesEngine';
+import { AccordionDisclosure } from './Transitions';
 
 interface PrepareTabProps {
   session: WorkSession;
@@ -249,116 +249,106 @@ export function PrepareTab({
         </div>
       </div>
 
-      {/* Progressive Disclosure for deeper Ultraworking context */}
-      <div className="mt-4">
-        <button
-          type="button"
-          onClick={() => setShowMore((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium opacity-75 hover:opacity-100 transition-opacity"
-          style={{ color: backdrop.mutedColor }}
-        >
-          {showMore ? (
-            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-          )}
-          <span>Why, clarity, notes</span>
-        </button>
-
-        {showMore && (
-          <div className="mt-2">
-            <div
-              className="compose-row flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-3.5"
-              style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+      {/* Progressive Disclosure for deeper context (21-accordion) */}
+      <AccordionDisclosure
+        open={showMore}
+        onToggle={() => setShowMore((v) => !v)}
+        summary="Why, clarity, notes"
+        summaryColor={backdrop.mutedColor}
+        className="mt-4"
+      >
+        <div className="pt-2">
+          <div
+            className="compose-row flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-3.5"
+            style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+          >
+            <label
+              htmlFor="prep-why"
+              className="sm:w-[108px] shrink-0 text-xs font-medium"
+              style={{ color: backdrop.mutedColor }}
             >
-              <label
-                htmlFor="prep-why"
-                className="sm:w-[108px] shrink-0 text-xs font-medium"
-                style={{ color: backdrop.mutedColor }}
-              >
-                Why it matters
-              </label>
-              <input
-                ref={whyRef}
-                id="prep-why"
-                type="text"
-                value={session.prepare.why}
-                onChange={(e) => onUpdatePrepare({ why: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
-                    e.preventDefault();
-                    noteRef.current?.focus();
-                  }
-                }}
-                placeholder="Why is this valuable right now?"
-                className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none placeholder:opacity-45"
-              />
-            </div>
+              Why it matters
+            </label>
+            <input
+              ref={whyRef}
+              id="prep-why"
+              type="text"
+              value={session.prepare.why}
+              onChange={(e) => onUpdatePrepare({ why: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  noteRef.current?.focus();
+                }
+              }}
+              placeholder="Why is this valuable right now?"
+              className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none placeholder:opacity-45"
+            />
+          </div>
 
-            <div
-              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 py-3.5"
-              style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+          <div
+            className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 py-3.5"
+            style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+          >
+            <span
+              className="sm:w-[108px] shrink-0 text-xs font-medium"
+              style={{ color: backdrop.mutedColor }}
             >
-              <span
-                className="sm:w-[108px] shrink-0 text-xs font-medium"
-                style={{ color: backdrop.mutedColor }}
-              >
-                Clarity
-              </span>
-              <div className="inline-flex items-center gap-1.5" role="radiogroup" aria-label="Task clarity">
-                {CLARITY_OPTIONS.map((opt) => {
-                  const selected = session.prepare.clarity === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => onUpdatePrepare({ clarity: opt })}
-                      className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap"
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: backdrop.accentColor,
-                              color: backdrop.accentInk,
-                            }
-                          : {
-                              backgroundColor: fieldBg,
-                              color: backdrop.mutedColor,
-                            }
-                      }
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              className="compose-row flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-3.5"
-              style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
-            >
-              <label
-                htmlFor="prep-note"
-                className="sm:w-[108px] shrink-0 text-xs font-medium"
-                style={{ color: backdrop.mutedColor }}
-              >
-                Noteworthy
-              </label>
-              <input
-                ref={noteRef}
-                id="prep-note"
-                type="text"
-                value={session.prepare.noteworthy}
-                onChange={(e) => onUpdatePrepare({ noteworthy: e.target.value })}
-                placeholder="Constraints, tools, or context to keep handy…"
-                className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none placeholder:opacity-45"
-              />
+              Clarity
+            </span>
+            <div className="inline-flex items-center gap-1.5" role="radiogroup" aria-label="Task clarity">
+              {CLARITY_OPTIONS.map((opt) => {
+                const selected = session.prepare.clarity === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => onUpdatePrepare({ clarity: opt })}
+                    className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap"
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: backdrop.accentColor,
+                            color: backdrop.accentInk,
+                          }
+                        : {
+                            backgroundColor: fieldBg,
+                            color: backdrop.mutedColor,
+                          }
+                    }
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
-      </div>
+
+          <div
+            className="compose-row flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-3.5"
+            style={{ borderBottom: `1px solid ${backdrop.lineColor}` }}
+          >
+            <label
+              htmlFor="prep-note"
+              className="sm:w-[108px] shrink-0 text-xs font-medium"
+              style={{ color: backdrop.mutedColor }}
+            >
+              Noteworthy
+            </label>
+            <input
+              ref={noteRef}
+              id="prep-note"
+              type="text"
+              value={session.prepare.noteworthy}
+              onChange={(e) => onUpdatePrepare({ noteworthy: e.target.value })}
+              placeholder="Constraints, tools, or context to keep handy…"
+              className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none placeholder:opacity-45"
+            />
+          </div>
+        </div>
+      </AccordionDisclosure>
 
       {/* Actions */}
       <div className="mt-7 flex items-center justify-between gap-3">
