@@ -37,11 +37,8 @@ type StepId = 'choose' | 'session-plan' | 'block-one';
 
 const SPRINT_DURATIONS = [25, 30, 45, 60];
 const SESSION_BLOCK_COUNTS = [2, 3, 4, 5, 6];
-const SESSION_RHYTHMS = [
-  { label: '30m / 10m', cycleMins: 30, breakMins: 10 },
-  { label: '40m / 10m', cycleMins: 40, breakMins: 10 },
-  { label: '50m / 10m', cycleMins: 50, breakMins: 10 },
-];
+const SESSION_FOCUS_DURATIONS = [25, 30, 40, 50];
+const SESSION_BREAK_DURATIONS = [5, 10, 15];
 
 export function WelcomeOnboarding({
   session,
@@ -313,38 +310,66 @@ export function WelcomeOnboarding({
                 {/* Contextual Timing Row */}
                 {flowMode === 'sprint' ? (
                   <div
-                    className="mt-5 pt-4 flex items-center justify-between gap-3"
+                    className="mt-5 pt-4 space-y-3"
                     style={{ borderTop: `1px solid ${backdrop.lineColor}` }}
                   >
-                    <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
-                      Sprint length
-                    </span>
-                    <SlidingTabsTrack
-                      activeKey={session.cycleMins}
-                      className="gap-1 p-0.5 rounded-[10px]"
-                      pillClassName="rounded-[8px]"
-                      pillStyle={{ backgroundColor: backdrop.accentColor }}
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
+                        Sprint length
+                      </span>
+                      <SlidingTabsTrack
+                        activeKey={session.cycleMins}
+                        className="gap-1 p-0.5 rounded-[10px]"
+                        pillClassName="rounded-[8px]"
+                        pillStyle={{ backgroundColor: backdrop.accentColor }}
+                      >
+                        {SPRINT_DURATIONS.map((mins) => {
+                          const active = session.cycleMins === mins;
+                          return (
+                            <button
+                              key={mins}
+                              type="button"
+                              data-tab-active={active ? 'true' : 'false'}
+                              onClick={() =>
+                                onSelectCadence({
+                                  totalCycles: 1,
+                                  cycleMins: mins,
+                                  breakMins: session.breakMins || 5,
+                                })
+                              }
+                              className="relative z-10 h-8 px-3 rounded-[8px] font-mono-num text-xs font-medium transition-colors"
+                              style={{
+                                color: active ? backdrop.accentInk : backdrop.textColor,
+                              }}
+                            >
+                              {mins}m
+                            </button>
+                          );
+                        })}
+                      </SlidingTabsTrack>
+                    </div>
+
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-mono-num pt-1"
+                      style={{ color: backdrop.mutedColor }}
                     >
-                      {SPRINT_DURATIONS.map((mins) => {
-                        const active = session.cycleMins === mins;
-                        return (
-                          <button
-                            key={mins}
-                            type="button"
-                            data-tab-active={active ? 'true' : 'false'}
-                            onClick={() =>
-                              onSelectCadence({ totalCycles: 1, cycleMins: mins, breakMins: 5 })
-                            }
-                            className="relative z-10 h-8 px-3 rounded-[8px] font-mono-num text-xs font-medium transition-colors"
-                            style={{
-                              color: active ? backdrop.accentInk : backdrop.textColor,
-                            }}
-                          >
-                            {mins}m
-                          </button>
-                        );
-                      })}
-                    </SlidingTabsTrack>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{session.cycleMins}m focus</span>
+                        <span className="opacity-50">·</span>
+                        <span
+                          className="px-1.5 py-0.5 rounded font-medium"
+                          style={{
+                            backgroundColor: isLight
+                              ? 'rgba(22, 40, 33, 0.08)'
+                              : 'rgba(243, 173, 101, 0.16)',
+                            color: isLight ? backdrop.textColor : backdrop.accentColor,
+                          }}
+                        >
+                          {session.breakMins}m break &amp; review
+                        </span>
+                      </span>
+                      <span>Ends {getSessionEndTimeLabel(session)}</span>
+                    </div>
                   </div>
                 ) : (
                   <div
@@ -389,28 +414,26 @@ export function WelcomeOnboarding({
 
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
-                        Work / break
+                        Focus length
                       </span>
                       <SlidingTabsTrack
-                        activeKey={`${session.cycleMins}-${session.breakMins}`}
+                        activeKey={session.cycleMins}
                         className="gap-1 p-0.5 rounded-[10px]"
                         pillClassName="rounded-[8px]"
                         pillStyle={{ backgroundColor: backdrop.accentColor }}
                       >
-                        {SESSION_RHYTHMS.map((r) => {
-                          const active =
-                            session.cycleMins === r.cycleMins &&
-                            session.breakMins === r.breakMins;
+                        {SESSION_FOCUS_DURATIONS.map((mins) => {
+                          const active = session.cycleMins === mins;
                           return (
                             <button
-                              key={r.label}
+                              key={mins}
                               type="button"
                               data-tab-active={active ? 'true' : 'false'}
                               onClick={() =>
                                 onSelectCadence({
                                   totalCycles: session.totalCycles,
-                                  cycleMins: r.cycleMins,
-                                  breakMins: r.breakMins,
+                                  cycleMins: mins,
+                                  breakMins: session.breakMins,
                                 })
                               }
                               className="relative z-10 h-8 px-2.5 rounded-[8px] font-mono-num text-[11.5px] font-medium transition-colors"
@@ -418,7 +441,43 @@ export function WelcomeOnboarding({
                                 color: active ? backdrop.accentInk : backdrop.textColor,
                               }}
                             >
-                              {r.label}
+                              {mins}m
+                            </button>
+                          );
+                        })}
+                      </SlidingTabsTrack>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium" style={{ color: backdrop.mutedColor }}>
+                        Break length
+                      </span>
+                      <SlidingTabsTrack
+                        activeKey={session.breakMins}
+                        className="gap-1 p-0.5 rounded-[10px]"
+                        pillClassName="rounded-[8px]"
+                        pillStyle={{ backgroundColor: backdrop.accentColor }}
+                      >
+                        {SESSION_BREAK_DURATIONS.map((mins) => {
+                          const active = session.breakMins === mins;
+                          return (
+                            <button
+                              key={mins}
+                              type="button"
+                              data-tab-active={active ? 'true' : 'false'}
+                              onClick={() =>
+                                onSelectCadence({
+                                  totalCycles: session.totalCycles,
+                                  cycleMins: session.cycleMins,
+                                  breakMins: mins,
+                                })
+                              }
+                              className="relative z-10 h-8 px-3 rounded-[8px] font-mono-num text-[11.5px] font-medium transition-colors"
+                              style={{
+                                color: active ? backdrop.accentInk : backdrop.textColor,
+                              }}
+                            >
+                              {mins}m
                             </button>
                           );
                         })}
@@ -426,11 +485,27 @@ export function WelcomeOnboarding({
                     </div>
 
                     <div
-                      className="flex items-center justify-between text-[11.5px] font-mono-num pt-1"
+                      className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-mono-num pt-1"
                       style={{ color: backdrop.mutedColor }}
                     >
-                      <span>
-                        {session.totalCycles} blocks · {formatDurationMins(timedMins)} total
+                      <span className="inline-flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          {session.totalCycles} × {session.cycleMins}m focus
+                        </span>
+                        <span className="opacity-50">·</span>
+                        <span
+                          className="px-1.5 py-0.5 rounded font-medium"
+                          style={{
+                            backgroundColor: isLight
+                              ? 'rgba(22, 40, 33, 0.08)'
+                              : 'rgba(243, 173, 101, 0.16)',
+                            color: isLight ? backdrop.textColor : backdrop.accentColor,
+                          }}
+                        >
+                          {session.breakMins}m breaks
+                        </span>
+                        <span className="opacity-50">·</span>
+                        <span>{formatDurationMins(timedMins)}</span>
                       </span>
                       <span>Ends {getSessionEndTimeLabel(session)}</span>
                     </div>

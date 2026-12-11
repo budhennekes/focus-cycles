@@ -176,14 +176,25 @@ export function StudioRail({
           color: backdrop.mutedColor,
         }}
       >
-        <div className="flex items-baseline justify-between text-[13px]">
+        <div className="flex items-center justify-between gap-2 text-[13px]">
           <strong className="font-medium" style={{ color: backdrop.textColor }}>
             {session.totalCycles === 1
               ? '1 block'
               : `${session.totalCycles} blocks`}
           </strong>
-          <span className="font-mono-num text-xs">
-            {session.cycleMins}m / {session.breakMins}m
+          <span className="inline-flex items-center gap-1.5 font-mono-num text-xs">
+            <span style={{ color: backdrop.textColor }}>{session.cycleMins}m focus</span>
+            <span
+              className="px-1.5 py-0.5 rounded text-[11px] font-medium"
+              style={{
+                backgroundColor: isLight
+                  ? 'rgba(22, 40, 33, 0.09)'
+                  : 'rgba(243, 173, 101, 0.18)',
+                color: isLight ? backdrop.textColor : backdrop.accentColor,
+              }}
+            >
+              {session.breakMins}m break
+            </span>
           </span>
         </div>
 

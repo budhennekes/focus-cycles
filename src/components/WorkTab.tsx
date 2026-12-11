@@ -166,10 +166,23 @@ export function WorkTab({
           }}
         >
           <SlidersHorizontal className="w-3 h-3 opacity-80" aria-hidden="true" />
-          <span>
-            {session.totalCycles === 1
-              ? `${session.cycleMins}m sprint`
-              : `${session.totalCycles} × ${session.cycleMins}/${session.breakMins}m`}
+          <span className="inline-flex items-center gap-1.5">
+            <span>
+              {session.totalCycles === 1
+                ? `${session.cycleMins}m focus`
+                : `${session.totalCycles} × ${session.cycleMins}m`}
+            </span>
+            <span
+              className="px-1.5 py-0.5 rounded text-[10.5px] font-medium"
+              style={{
+                backgroundColor: isLight
+                  ? 'rgba(22, 40, 33, 0.08)'
+                  : 'rgba(243, 173, 101, 0.16)',
+                color: isLight ? backdrop.textColor : backdrop.accentColor,
+              }}
+            >
+              {session.breakMins}m break
+            </span>
           </span>
         </button>
       </div>
@@ -264,27 +277,25 @@ export function WorkTab({
                     ))}
                   </select>
                 </label>
-                {session.totalCycles > 1 && (
-                  <label className="inline-flex items-center gap-1.5">
-                    <span>Break</span>
-                    <select
-                      value={session.breakMins}
-                      onChange={(e) => onUpdateSchedule({ breakMins: Number(e.target.value) })}
-                      className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
-                      style={{
-                        backgroundColor: subtleBg,
-                        border: `1px solid ${backdrop.lineColor}`,
-                        color: backdrop.textColor,
-                      }}
-                    >
-                      {[5, 8, 10, 15].map((m) => (
-                        <option key={m} value={m} style={{ color: '#111318' }}>
-                          {m}m
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Break</span>
+                  <select
+                    value={session.breakMins}
+                    onChange={(e) => onUpdateSchedule({ breakMins: Number(e.target.value) })}
+                    className="font-mono-num text-xs rounded px-2 py-1 focus:outline-none"
+                    style={{
+                      backgroundColor: subtleBg,
+                      border: `1px solid ${backdrop.lineColor}`,
+                      color: backdrop.textColor,
+                    }}
+                  >
+                    {[5, 8, 10, 15].map((m) => (
+                      <option key={m} value={m} style={{ color: '#111318' }}>
+                        {m}m
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             </div>
           </div>

@@ -561,21 +561,31 @@ export function FocusStage({
                 color: backdrop.mutedColor,
               }}
             >
-              <div className="flex items-baseline justify-between text-[13px]">
+              <div className="flex items-center justify-between gap-2 text-[13px]">
                 <strong className="font-medium" style={{ color: backdrop.textColor }}>
                   {session.totalCycles === 1
                     ? 'Sprint'
                     : `${session.totalCycles} focus blocks`}
                 </strong>
-                <span className="font-mono-num text-xs">{session.cycleMins} min each</span>
-              </div>
-              <div className="mt-1 flex items-baseline justify-between text-xs opacity-85">
-                <span>
-                  {session.totalCycles === 1
-                    ? 'One block, then review'
-                    : `${session.breakMins}-minute breaks`}
+                <span className="font-mono-num text-xs" style={{ color: backdrop.textColor }}>
+                  {session.cycleMins}m focus
                 </span>
-                <span className="font-mono-num">Ends {getSessionEndTimeLabel(session)}</span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                <span
+                  className="px-1.5 py-0.5 rounded font-mono-num text-[11px] font-medium"
+                  style={{
+                    backgroundColor: isLight
+                      ? 'rgba(22, 40, 33, 0.08)'
+                      : 'rgba(243, 173, 101, 0.16)',
+                    color: isLight ? backdrop.textColor : backdrop.accentColor,
+                  }}
+                >
+                  {session.breakMins}m {session.totalCycles === 1 ? 'review break' : 'breaks'}
+                </span>
+                <span className="font-mono-num opacity-85">
+                  Ends {getSessionEndTimeLabel(session)}
+                </span>
               </div>
 
               <div className="flex items-center gap-1.5 mt-4" aria-hidden="true">
@@ -750,7 +760,7 @@ export function FocusStage({
               className="text-xs font-medium tracking-wide mb-2"
               style={{ color: backdrop.mutedColor }}
             >
-              Breathing Rest · Cycle {activeCycle.num}
+              Breathing Rest · {session.breakMins}m break · Block {activeCycle.num}
             </div>
             <h2 className="font-editorial text-3xl font-normal mb-8">
               <TextSwap text={breathPhase} />
@@ -822,10 +832,15 @@ export function FocusStage({
           >
             <div className="flex items-center justify-between gap-2 mb-2">
               <span
-                className="font-mono-num text-xs font-medium"
-                style={{ color: backdrop.accentColor }}
+                className="font-mono-num text-xs font-medium px-2 py-0.5 rounded-md"
+                style={{
+                  backgroundColor: isLight
+                    ? 'rgba(22, 40, 33, 0.08)'
+                    : 'rgba(243, 173, 101, 0.16)',
+                  color: isLight ? backdrop.textColor : backdrop.accentColor,
+                }}
               >
-                Break · {formatSignedMMSS(Math.max(0, signedRemainingMs))}
+                {session.breakMins}m Break · {formatSignedMMSS(Math.max(0, signedRemainingMs))}
               </span>
               <button
                 type="button"
