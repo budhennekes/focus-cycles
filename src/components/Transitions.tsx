@@ -185,6 +185,7 @@ export function SlidingTabsTrack({
   pillStyle,
   pillClassName = '',
   className = '',
+  style,
   role,
   ariaLabel,
   children,
@@ -193,6 +194,7 @@ export function SlidingTabsTrack({
   pillStyle?: CSSProperties;
   pillClassName?: string;
   className?: string;
+  style?: CSSProperties;
   role?: string;
   ariaLabel?: string;
   children: ReactNode;
@@ -240,6 +242,7 @@ export function SlidingTabsTrack({
       role={role}
       aria-label={ariaLabel}
       className={`t-tabs-track ${className}`}
+      style={style}
     >
       <span
         ref={pillRef}

@@ -519,7 +519,7 @@ export function WelcomeOnboarding({
                     className="text-xs font-medium opacity-70 hover:opacity-100 transition-opacity"
                     style={{ color: backdrop.mutedColor }}
                   >
-                    Skip to Studio
+                    Skip to Today
                   </button>
 
                   <button

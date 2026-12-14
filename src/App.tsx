@@ -14,6 +14,7 @@ import {
   buildHistoryCsv,
   buildUltraworkingMarkdown,
   getLearnedHazards,
+  getSessionEndTimeLabel,
   loadLocalDB,
   makeSession,
   normalizeDB,
@@ -44,6 +45,7 @@ import { ParkDistractionModal } from './components/ParkDistractionModal';
 import { SettingsModal } from './components/SettingsModal';
 import { MiniView } from './components/MiniView';
 import { MenuBarPopover } from './components/MenuBarPopover';
+import { SlidingTabsTrack } from './components/Transitions';
 
 function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -1301,52 +1303,22 @@ export default function App() {
             onOpenSettings={() => setSettingsOpen(true)}
           />
 
-          <div className="flex-1 flex min-h-0 overflow-hidden">
-            {/* Left Frosted Editorial Canvas */}
-            <main
-              className="flex-1 min-w-0 overflow-y-auto backdrop-blur-2xl"
-              style={{ backgroundColor: backdrop.panelBg }}
-            >
-              {db.tab === 'work' && (
-                <WorkTab
-                  session={session}
-                  backdrop={backdrop}
-                  learnedHazards={learnedHazards}
-                  targetInputRef={targetInputRef}
-                  onSelectCycle={(idx) =>
-                    updateSession((s) => ({ ...s, selectedIdx: idx }))
-                  }
-                  onUpdateCycle={handleUpdateCycle}
-                  onUpdateSchedule={handleUpdateSchedule}
-                  onToggleParkedResolved={handleToggleParkedResolved}
-                  onStartSprint={handleStartSprint}
-                  onOpenSessionPlan={() => setDb((prev) => ({ ...prev, tab: 'prepare' }))}
-                />
-              )}
-
-              {db.tab === 'prepare' && (
-                <PrepareTab
-                  session={session}
-                  backdrop={backdrop}
-                  onUpdateSchedule={handleUpdateSchedule}
-                  onUpdatePrepare={handleUpdatePrepare}
-                  onProceedToWork={() => setDb((prev) => ({ ...prev, tab: 'work' }))}
-                  onResetSession={() => handleArchiveAndReset(false)}
-                />
-              )}
-
-              {db.tab === 'debrief' && (
-                <DebriefTab
-                  session={session}
-                  backdrop={backdrop}
-                  onUpdateDebrief={handleUpdateDebrief}
-                  onDownloadMarkdown={() => void handleDownloadMarkdown(session)}
-                  onCopyMarkdown={() => void handleCopyMarkdown()}
-                  onCompleteSession={handleCompleteSession}
-                />
-              )}
-
-              {db.tab === 'history' && (
+          <div className="flex-1 flex min-h-0 overflow-hidden px-4 sm:px-6 lg:px-10 pt-2 pb-5 sm:pb-7 gap-6 xl:gap-12 max-w-[1260px] w-full mx-auto">
+            {db.tab === 'history' ? (
+              /* Centered Floating Glass Archive over Full-Bleed Photograph */
+              <main
+                className="flex-1 min-w-0 max-w-[820px] mx-auto overflow-y-auto rounded-[22px] backdrop-blur-xl shadow-[0_24px_72px_rgba(0,0,0,0.34)]"
+                style={{
+                  backgroundColor: backdrop.isLight
+                    ? 'rgba(250, 248, 243, 0.76)'
+                    : 'rgba(11, 24, 33, 0.60)',
+                  border: `1px solid ${
+                    backdrop.isLight
+                      ? 'rgba(22, 40, 33, 0.10)'
+                      : 'rgba(244, 243, 238, 0.15)'
+                  }`,
+                }}
+              >
                 <HistoryTab
                   currentSession={session}
                   history={db.history}
@@ -1357,19 +1329,142 @@ export default function App() {
                   onDeleteHistorySession={handleDeleteHistorySession}
                   onUndoDeleteHistory={handleUndoDeleteHistory}
                 />
-              )}
-            </main>
+              </main>
+            ) : (
+              <>
+                {/* Left: Floating Translucent Glass Card for Today's Session */}
+                <main
+                  className="flex-1 min-w-0 max-w-[660px] flex flex-col rounded-[22px] backdrop-blur-xl shadow-[0_24px_72px_rgba(0,0,0,0.34)] overflow-hidden"
+                  style={{
+                    backgroundColor: backdrop.isLight
+                      ? 'rgba(250, 248, 243, 0.74)'
+                      : 'rgba(11, 24, 33, 0.58)',
+                    border: `1px solid ${
+                      backdrop.isLight
+                        ? 'rgba(22, 40, 33, 0.10)'
+                        : 'rgba(244, 243, 238, 0.15)'
+                    }`,
+                  }}
+                >
+                  {/* Nested Session Stepper (Clear 2nd-level hierarchy inside Today) */}
+                  <div
+                    className="px-5 sm:px-7 py-3 flex items-center justify-between gap-3 shrink-0"
+                    style={{
+                      borderBottom: `1px solid ${backdrop.lineColor}`,
+                    }}
+                  >
+                    <SlidingTabsTrack
+                      activeKey={db.tab}
+                      ariaLabel="Session phases"
+                      className="gap-1 p-0.5 rounded-[10px]"
+                      pillClassName="rounded-[8px]"
+                      pillStyle={{
+                        backgroundColor: backdrop.isLight
+                          ? 'rgba(22, 40, 33, 0.10)'
+                          : 'rgba(244, 243, 238, 0.13)',
+                      }}
+                    >
+                      {(session.totalCycles > 1 || db.tab === 'prepare'
+                        ? [
+                            { id: 'prepare' as TabId, label: '1. Plan' },
+                            {
+                              id: 'work' as TabId,
+                              label:
+                                session.totalCycles === 1
+                                  ? '2. Sprint'
+                                  : `2. Blocks (${session.selectedIdx + 1}/${session.cycles.length})`,
+                            },
+                            { id: 'debrief' as TabId, label: '3. Debrief' },
+                          ]
+                        : [
+                            { id: 'work' as TabId, label: '1. Sprint' },
+                            { id: 'debrief' as TabId, label: '2. Debrief' },
+                          ]
+                      ).map((phase) => {
+                        const active = db.tab === phase.id;
+                        return (
+                          <button
+                            key={phase.id}
+                            type="button"
+                            data-tab-active={active ? 'true' : 'false'}
+                            onClick={() => setDb((prev) => ({ ...prev, tab: phase.id }))}
+                            className="relative z-10 px-3 py-1 rounded-[8px] text-[12px] font-medium transition-colors whitespace-nowrap"
+                            style={{
+                              color: active
+                                ? backdrop.isLight
+                                  ? backdrop.textColor
+                                  : '#f4f3ee'
+                                : backdrop.mutedColor,
+                            }}
+                          >
+                            {phase.label}
+                          </button>
+                        );
+                      })}
+                    </SlidingTabsTrack>
 
-            {/* Right Hermes Atmospheric Preview Rail */}
-            <StudioRail
-              session={session}
-              backdrop={backdrop}
-              activeTab={db.tab}
-              signedRemainingMs={signedRemainingMs}
-              onStartSprint={handleStartSprint}
-              onNextBackdrop={handleNextBackdrop}
-              onOpenScenes={() => setScenesOpen(true)}
-            />
+                    <span
+                      className="hidden sm:inline font-mono-num text-[11px] whitespace-nowrap"
+                      style={{ color: backdrop.mutedColor }}
+                    >
+                      Ends {getSessionEndTimeLabel(session)}
+                    </span>
+                  </div>
+
+                  {/* Scrollable Active Phase Content */}
+                  <div className="flex-1 min-h-0 overflow-y-auto">
+                    {db.tab === 'work' && (
+                      <WorkTab
+                        session={session}
+                        backdrop={backdrop}
+                        learnedHazards={learnedHazards}
+                        targetInputRef={targetInputRef}
+                        onSelectCycle={(idx) =>
+                          updateSession((s) => ({ ...s, selectedIdx: idx }))
+                        }
+                        onUpdateCycle={handleUpdateCycle}
+                        onUpdateSchedule={handleUpdateSchedule}
+                        onToggleParkedResolved={handleToggleParkedResolved}
+                        onStartSprint={handleStartSprint}
+                        onOpenSessionPlan={() => setDb((prev) => ({ ...prev, tab: 'prepare' }))}
+                      />
+                    )}
+
+                    {db.tab === 'prepare' && (
+                      <PrepareTab
+                        session={session}
+                        backdrop={backdrop}
+                        onUpdateSchedule={handleUpdateSchedule}
+                        onUpdatePrepare={handleUpdatePrepare}
+                        onProceedToWork={() => setDb((prev) => ({ ...prev, tab: 'work' }))}
+                        onResetSession={() => handleArchiveAndReset(false)}
+                      />
+                    )}
+
+                    {db.tab === 'debrief' && (
+                      <DebriefTab
+                        session={session}
+                        backdrop={backdrop}
+                        onUpdateDebrief={handleUpdateDebrief}
+                        onDownloadMarkdown={() => void handleDownloadMarkdown(session)}
+                        onCopyMarkdown={() => void handleCopyMarkdown()}
+                        onCompleteSession={handleCompleteSession}
+                      />
+                    )}
+                  </div>
+                </main>
+
+                {/* Right: Open-Air Living Photograph Stage */}
+                <StudioRail
+                  session={session}
+                  backdrop={backdrop}
+                  signedRemainingMs={signedRemainingMs}
+                  onStartSprint={handleStartSprint}
+                  onNextBackdrop={handleNextBackdrop}
+                  onOpenScenes={() => setScenesOpen(true)}
+                />
+              </>
+            )}
           </div>
         </div>
       )}

@@ -28,10 +28,8 @@ interface TopBarProps {
   onOpenSettings: () => void;
 }
 
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'prepare', label: 'Session' },
-  { id: 'work', label: 'Blocks' },
-  { id: 'debrief', label: 'Debrief' },
+const PRIMARY_TABS: Array<{ id: 'today' | 'history'; label: string }> = [
+  { id: 'today', label: 'Today' },
   { id: 'history', label: 'History' },
 ];
 
@@ -50,32 +48,44 @@ export function TopBar({
   onOpenSettings,
 }: TopBarProps) {
   const isLight = backdrop.isLight;
+  const primarySection: 'today' | 'history' = activeTab === 'history' ? 'history' : 'today';
 
   const utilBtnClass = isLight
-    ? 'hover:bg-black/[0.07] text-[#162821]/80 hover:text-[#162821]'
-    : 'hover:bg-white/[0.10] text-[#f4f3ee]/80 hover:text-[#f4f3ee]';
+    ? 'hover:bg-black/[0.08] text-[#162821]/85 hover:text-[#162821]'
+    : 'hover:bg-white/[0.12] text-[#f4f3ee]/85 hover:text-[#f4f3ee]';
 
   return (
     <header
-      className={`app-drag relative z-20 h-[52px] flex items-center justify-between gap-2 px-3 sm:px-4 shrink-0 backdrop-blur-xl ${
-        isMacElectron ? 'pl-[78px] sm:pl-[84px]' : ''
+      className={`app-drag relative z-20 h-[56px] flex items-center justify-between gap-2 px-4 sm:px-6 shrink-0 ${
+        isMacElectron ? 'pl-[80px] sm:pl-[88px]' : ''
       }`}
       style={{
-        backgroundColor: isLight ? 'rgba(250, 248, 243, 0.72)' : 'rgba(10, 24, 32, 0.62)',
-        borderBottom: `1px solid ${backdrop.lineColor}`,
+        background: isLight
+          ? 'linear-gradient(180deg, rgba(250, 248, 243, 0.58) 0%, rgba(250, 248, 243, 0) 100%)'
+          : 'linear-gradient(180deg, rgba(8, 18, 26, 0.46) 0%, rgba(8, 18, 26, 0) 100%)',
         color: backdrop.textColor,
       }}
     >
-      {/* Left: Canonical Hermes Brand (hidden under 640px on Mac Electron to give traffic lights & tabs room) */}
+      {/* Left: Clickable Brand Home Anchor */}
       <div
         className={`items-center gap-2.5 min-w-0 shrink-0 app-no-drag ${
           isMacElectron ? 'hidden sm:flex' : 'flex'
         }`}
       >
-        <AppLogo isLight={isLight} size={23} accentColor={backdrop.accentColor} />
-        <span className="text-[13.5px] font-semibold tracking-[-0.015em] truncate hidden md:inline">
-          Focus Cycles
-        </span>
+        <button
+          type="button"
+          onClick={() => onSelectTab('work')}
+          title="Go to Today home base"
+          className="inline-flex items-center gap-2.5 rounded-lg py-1 pr-2 -ml-1 transition-opacity hover:opacity-90 focus:outline-none"
+        >
+          <AppLogo isLight={isLight} size={23} accentColor={backdrop.accentColor} />
+          <span
+            className="text-[13.5px] font-semibold tracking-[-0.015em] truncate hidden md:inline"
+            style={{ textShadow: isLight ? 'none' : '0 1px 10px rgba(0,0,0,0.35)' }}
+          >
+            Focus Cycles
+          </span>
+        </button>
 
         {saveError && (
           <button
@@ -90,29 +100,36 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Sliding Pill Segment Tabs (16-tabs-sliding) */}
-      <nav aria-label="Workspace sections" className="min-w-0 app-no-drag">
+      {/* Center: Clean 2-Destination Home Base Switcher (Today | History) */}
+      <nav aria-label="Primary navigation" className="min-w-0 app-no-drag">
         <SlidingTabsTrack
-          activeKey={activeTab}
-          className="gap-0.5 sm:gap-1"
-          pillClassName="rounded-[7px]"
+          activeKey={primarySection}
+          className="gap-1 p-1 rounded-full backdrop-blur-xl"
+          style={{
+            backgroundColor: isLight
+              ? 'rgba(250, 248, 243, 0.68)'
+              : 'rgba(11, 24, 33, 0.52)',
+            border: `1px solid ${
+              isLight ? 'rgba(22, 40, 33, 0.12)' : 'rgba(244, 243, 238, 0.16)'
+            }`,
+          }}
+          pillClassName="rounded-full"
           pillStyle={{
             backgroundColor: isLight
-              ? 'rgba(22, 40, 33, 0.09)'
-              : 'rgba(244, 243, 238, 0.12)',
-            boxShadow: `inset 0 -2px 0 ${backdrop.accentColor}`,
+              ? 'rgba(22, 40, 33, 0.11)'
+              : 'rgba(244, 243, 238, 0.16)',
           }}
         >
-          {TABS.map((t) => {
-            const active = activeTab === t.id;
+          {PRIMARY_TABS.map((t) => {
+            const active = primarySection === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 data-tab-active={active ? 'true' : 'false'}
                 aria-current={active ? 'page' : undefined}
-                onClick={() => onSelectTab(t.id)}
-                className="relative z-10 px-2.5 sm:px-3 py-1.5 rounded-[7px] text-[12px] sm:text-[12.5px] font-medium transition-colors whitespace-nowrap"
+                onClick={() => onSelectTab(t.id === 'history' ? 'history' : 'work')}
+                className="relative z-10 px-4 py-1 rounded-full text-[12.5px] font-medium transition-colors whitespace-nowrap"
                 style={{
                   color: active
                     ? isLight

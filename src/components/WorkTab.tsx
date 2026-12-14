@@ -334,7 +334,7 @@ export function WorkTab({
               style={{ color: backdrop.mutedColor }}
             >
               <span>+ Set a big-picture goal for all {session.totalCycles} blocks</span>
-              <span className="font-mono-num text-[11px]">Session →</span>
+              <span className="font-mono-num text-[11px]">Plan →</span>
             </button>
           )}
         </div>

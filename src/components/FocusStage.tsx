@@ -239,20 +239,11 @@ export function FocusStage({
     >
       {/* Top minimal native macOS header */}
       <header
-        className={`app-drag h-[52px] px-4 sm:px-6 flex items-center justify-between gap-2 shrink-0 transition-opacity duration-300 ${
+        className={`app-drag h-[56px] px-4 sm:px-6 flex items-center justify-between gap-2 shrink-0 transition-opacity duration-300 ${
           isMacElectron ? 'pl-[84px]' : ''
         } ${isGhostActive ? 'opacity-15 hover:opacity-100' : 'opacity-100'}`}
         style={{
-          borderBottom:
-            session.mode === 'sprint' && focusLayout === 'split'
-              ? `1px solid ${backdrop.lineColor}`
-              : 'none',
-          backgroundColor:
-            session.mode === 'sprint' && focusLayout === 'split'
-              ? isLight
-                ? 'rgba(250, 248, 243, 0.50)'
-                : 'rgba(10, 24, 32, 0.44)'
-              : 'transparent',
+          background: 'transparent',
         }}
       >
         <div className="flex items-center gap-2 app-no-drag">
@@ -263,7 +254,7 @@ export function FocusStage({
             style={glassBtnStyle}
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Studio</span>
+            <span>Today</span>
           </button>
 
           {session.mode === 'sprint' && (
@@ -468,29 +459,18 @@ export function FocusStage({
             </div>
           </section>
 
-          {/* Right Hermes Context Rail */}
+          {/* Right Translucent Floating Context Card */}
           <aside
-            className="hidden md:flex w-[320px] xl:w-[360px] shrink-0 flex-col gap-7 p-8 backdrop-blur-2xl"
+            className="hidden md:flex w-[320px] xl:w-[352px] shrink-0 flex-col gap-6 p-6 m-4 sm:m-6 ml-0 rounded-[22px] backdrop-blur-xl shadow-[0_24px_70px_rgba(0,0,0,0.30)]"
             style={{
-              backgroundColor: backdrop.panelBg,
-              borderLeft: `1px solid ${backdrop.lineColor}`,
+              backgroundColor: isLight
+                ? 'rgba(250, 248, 243, 0.68)'
+                : 'rgba(11, 24, 33, 0.52)',
+              border: `1px solid ${
+                isLight ? 'rgba(22, 40, 33, 0.10)' : 'rgba(244, 243, 238, 0.15)'
+              }`,
             }}
           >
-            <div
-              className="flex items-center gap-3 text-[13px] pb-5"
-              style={{
-                borderBottom: `1px solid ${backdrop.lineColor}`,
-                color: backdrop.mutedColor,
-              }}
-            >
-              <span>Plan</span>
-              <span className="opacity-40">/</span>
-              <span className="font-semibold" style={{ color: backdrop.accentColor }}>
-                Focus
-              </span>
-              <span className="opacity-40">/</span>
-              <span>Review</span>
-            </div>
 
             {session.prepare.accomplish && (
               <div>
